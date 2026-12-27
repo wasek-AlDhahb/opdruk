@@ -54,7 +54,8 @@ function zetBalk() { $('balk').style.setProperty('--i', TABS.indexOf(tab)); for 
 $('balk').onclick = e => { const b = e.target.closest('button'); if (b) naar(b.dataset.tab); };
 /* Knoppen blijven staan, zodat het witte vlak ertussen kan schuiven. */
 function keuze(el, opties, waarde, kies) {
-  if (!el.firstChild) { el.innerHTML = opties.map(([w, t]) => `<button data-w="${w}">${t}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (b) kies(opties[[...el.children].indexOf(b)][0]); }; }
+  el.kies = kies;                                 // altijd de nieuwste, de knoppen zelf worden hergebruikt
+  if (!el.firstChild) { el.innerHTML = opties.map(([w, t]) => `<button data-w="${w}">${t}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (b) el.kies(opties[[...el.children].indexOf(b)][0]); }; }
   const i = opties.findIndex(x => x[0] === waarde); el.style.setProperty('--i', i);
   [...el.children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
 }
@@ -144,7 +145,7 @@ $('duels').onclick = e => {
   const w = e.target.closest('[data-wie]')?.dataset.wie; if (w === undefined) return;
   const r = D.duels.filter(d => sleutelVan(d.van) === w).reverse(); if (!r.length) return;
   open(`<h2>Tegen ${esc(r[0].van)}</h2><p>${stand(r)}. Jouw score staat steeds vooraan.</p><div class="lijst">${r.map(d => duelRij(d)).join('')}</div><button class="groot" id="velRematch">Rematch</button>`,
-    { velRematch: () => { dicht(true); Live.vraag({ oef: OEF[r[0].o] ? r[0].o : 'pushup', m: r[0].m || 30 }); } });
+    { velRematch: () => { dicht(true); const kamer = r.find(d => d.kamer && D.kamers?.[d.kamer])?.kamer; Live.vraag({ oef: OEF[r[0].o] ? r[0].o : 'pushup', m: r[0].m || 30, van: r[0].van, ...(kamer && { kamer }) }); } });
 };
 function toon() {
   const o = D.oef, doel = D.doelen[o], n = totaal(dagTerug(0), o);
@@ -497,7 +498,7 @@ function ruimOp() {
   $('live').hidden = true;
 }
 function noteer(s) { const t = Date.now(); D.sets.push({ id: t.toString(36), t, n: s.n, m: s.m, ...(s.o !== 'pushup' && { o: s.o }), ...(s.tik && { tik: 1 }) }); bewaar(); }
-function noteerDuel(d, mijn) { const t = Date.now(); D.duels.push({ id: t.toString(36), t, van: d.van, hun: d.n, mijn, m: d.m, o: d.o, ...(d.live && { live: 1 }) }); bewaar(); }
+function noteerDuel(d, mijn) { const t = Date.now(); D.duels.push({ id: t.toString(36), t, van: d.van, hun: d.n, mijn, m: d.m, o: d.o, ...(d.live && { live: 1, kamer: d.kamer }) }); bewaar(); }
 function stop() {
   const s = S; if (!s) return; if (s.live) return Live.gestopt(s);
   ruimOp(); if (!s.n) return toon();

@@ -1,9 +1,10 @@
 /* Live duel: twee telefoons rechtstreeks verbonden (WebRTC via PeerJS), met beeld, spraak en elkaars stand.
    De maker (host) heeft een willekeurige code in de link; wie de link heeft kan meedoen, met hoogstens twee tegelijk.
-   Berichten: hoi, regels, klaar, positie, start, af, n, eind, stil, cam, p/q (hartslag), dag, vol. */
+   Berichten: hoi, regels, voorstel (keuze van de gast), klaar, positie, start, af, n, eind, stil, cam, p/q (hartslag), dag, vol. */
 const Live = (() => {
   const TIJDEN = MODI.slice(1), HASH = /^#live-([a-z0-9]{20})(?:-([usp])(30|60|120)-([nh])-([A-Za-z0-9]{0,160}))?$/, LETTER = { u: 'pushup', s: 'squat', p: 'pullup' };
   let gast = null, voor = null;                    // gast: de uitnodiging waarmee iemand binnenkomt; voor: keuze bij een rematch
+  D.kamers ??= {};                                 // code -> {host, naam, t}: zo werkt een rematch met dezelfde vriend zonder nieuwe link
   let K = null;
   const nieuwJij = () => ({ naam: '', binnen: false, klaar: false, positie: false, stil: false, cam: false, n: 0, eind: null });
   const heelGetal = x => Number.isInteger(x) && x >= 0 && x < 1000 ? x : null;
@@ -19,11 +20,12 @@ const Live = (() => {
     $('iTekst').textContent = na ? (g.naam ? `Je speelde tegen ${g.naam}.` : '') : `Live duel${g.oef ? `: ${OEF[g.oef].veel} ${modusTekst(g.m)}` : ''}`;
     $('iAtleet').dataset.o = g.oef || 'pushup'; $('iForm').hidden = !!na; $('iNa').hidden = !na; $('iNaam').value = D.naam; $('uitnodiging').scrollTop = 0;
   }
-  $('iForm').onsubmit = e => { e.preventDefault(); $('iNaam').blur(); D.naam = $('iNaam').value.trim().slice(0, 20); $('naam').value = D.naam; bewaar(); if (inClaude) return vraag(); microfoon(gast.id); };
-  $('iWeer').onclick = () => uitnodiging(gast);
+  $('iForm').onsubmit = e => { e.preventDefault(); $('iNaam').blur(); D.naam = $('iNaam').value.trim().slice(0, 20); $('naam').value = D.naam; bewaar(); if (inClaude) return vraag(); voor = null; microfoon(gast.id); };
+  $('iWeer').onclick = () => { voor = { van: gast.naam }; microfoon(gast.id); };
   $('iApp').onclick = () => { gast = null; $('uitnodiging').hidden = true; $('thuis').hidden = $('balk').hidden = false; toon(); };
   function vraag(keus) {
     if (K) return; voor = keus || null;
+    if (keus?.kamer && !inClaude) return microfoon(keus.kamer);
     if (inClaude) return open('<h2>Live duel</h2><p>Dit werkt alleen in de echte app. Open in Safari of Chrome: wasek-aldhahb.github.io/opdruk</p><button class="groot" id="velOk">Begrepen</button>', { velOk: () => dicht() });
     open(`<h2>${keus ? 'Rematch' : 'Live duel'}</h2><p>Jullie zien en horen elkaar terwijl je traint. Je telefoon vraagt zo om je camera en microfoon.</p>
       <label class="veld"><span>Je naam</span><input id="velNaam" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="${esc(D.naam)}"></label>
@@ -48,8 +50,8 @@ const Live = (() => {
   }
   function start(id, mic, zonderMic, zonderCam) {
     if (K) return mic.getTracks().forEach(t => t.stop());
-    const host = !id; id ??= [...crypto.getRandomValues(new Uint8Array(20))].map(b => (b % 36).toString(36)).join('');
-    const k = K = { host, id, mic, zonderMic, zonderCam, cam: !zonderCam, zien: !zonderCam, stil: !!zonderMic, oef: voor?.oef || (!host && gast?.oef) || D.oef, m: voor?.m || (!host && gast?.m) || D.modus || 30, jij: nieuwJij(), klaar: false, positie: false, ronde: false, mijn: null, rtt: 0, melding: '' };
+    const host = !id || !!D.kamers[id]?.host; id ??= [...crypto.getRandomValues(new Uint8Array(20))].map(b => (b % 36).toString(36)).join('');
+    const k = K = { host, id, mic, zonderMic, zonderCam, cam: !zonderCam, zien: !zonderCam, stil: !!zonderMic, oef: voor?.oef || (!host && gast?.oef) || D.oef, m: voor?.m || (!host && gast?.m) || D.modus || 30, jij: nieuwJij(), klaar: false, positie: false, ronde: false, mijn: null, rtt: 0, melding: '', weg: voor?.van || '', gespeeld: false };
     if (host) duel = null;
     $('lobby').hidden = false; $('liveDeel').hidden = true;
     navigator.wakeLock?.request('screen').then(l => K === k ? k.slot = l : l.release()).catch(() => { });
@@ -88,7 +90,7 @@ const Live = (() => {
     p.on('close', () => { if (K === k && k.peer === p) later(); });
     p.on('error', e => {
       if (K !== k) return;
-      if (e.type === 'peer-unavailable') { k.poging = Date.now() - 7000; k.melding = 'De ander is er nog niet. Ik blijf proberen.'; }
+      if (e.type === 'peer-unavailable') { k.poging = Date.now() - 7000; k.melding = k.weg ? '' : 'De ander is er nog niet. Ik blijf proberen.'; }
       else if (e.type === 'browser-incompatible') k.melding = 'Deze browser kan geen live duel. Probeer Safari of Chrome.';
       else if (['network', 'server-error', 'socket-error', 'socket-closed', 'unavailable-id'].includes(e.type)) k.melding = 'Geen verbinding. Ik probeer het opnieuw.';
       toonLobby();
@@ -115,7 +117,7 @@ const Live = (() => {
     if (nu - k.tik > 4000) k.gehoord = nu;            // de app stond stil op de achtergrond
     k.tik = nu; stuur({ k: 'p', t: nu });
     if (k.jij.binnen && nu - k.gehoord > 9000) kwijt();
-    if (!k.host && !k.gestopt && !k.jij.binnen && k.aan && nu - (k.poging || 0) > 10000) bel();
+    if (!k.host && !k.jij.binnen && k.aan && nu - (k.poging || 0) > 10000) bel();
   }
   function kwijt(tekst) {
     const k = K, was = k.jij.binnen, naam = k.jij.naam, eind = k.jij.eind; k.jij = { ...nieuwJij(), eind };
@@ -129,9 +131,11 @@ const Live = (() => {
     switch (d.k) {
       case 'p': stuur({ k: 'q', t: d.t }); break;
       case 'q': { const r = Date.now() - d.t; if (r >= 0 && r < 3000) k.rtt = r; break; }
-      case 'hoi': j.naam = String(d.naam ?? '').trim().slice(0, 20) || 'Je vriend'; if (!j.binnen) piep(990, .2); j.binnen = true; k.melding = ''; regels(d);
+      case 'hoi': j.naam = String(d.naam ?? '').trim().slice(0, 20) || 'Je vriend'; if (!j.binnen) piep(990, .2); j.binnen = true; k.melding = ''; onthoud(k);
+        if (k.weg && !$('uitslag').hidden && U?.live) $('uKop').textContent = `${j.naam} is er weer`; regels(d);
         stuur({ k: 'klaar', v: k.klaar }); if (k.ronde) stuur(k.mijn === null ? { k: 'n', n: S?.n || 0 } : { k: 'eind', n: k.mijn }); else if (S?.live && S.fase === 'wacht') inPositie(); stand(); break;
       case 'regels': regels(d); break;
+      case 'voorstel': if (k.host && !k.klaar && !j.klaar && !k.ronde && Object.hasOwn(OEF, d.oef) && TIJDEN.some(x => x[0] === d.m)) { k.oef = d.oef; k.m = d.m; } stuur({ k: 'regels', oef: k.oef, m: k.m }); break;
       case 'klaar': j.klaar = !!d.v; j.positie = false; if (S?.live && S.fase === 'wacht') wachtHint(); rematch(); break;
       case 'positie': j.positie = true; probeer(); break;
       case 'start': if (!k.host) { if (S?.live && S.fase === 'wacht') begint(); else stuur({ k: 'af' }); } break;
@@ -140,10 +144,15 @@ const Live = (() => {
       case 'eind': { const n = heelGetal(d.n); if (n === null || !k.ronde) break; j.n = j.eind = n; j.klaar = j.positie = false; stand(); afronden(); break; }
       case 'stil': j.stil = !!d.v; break;
       case 'cam': j.cam = !!d.v; break;
-      case 'dag': if (!k.host) k.gestopt = true; kwijt(`${j.naam || 'De ander'} heeft opgehangen.`); return;
+      case 'dag': kwijt(`${j.naam || 'De ander'} heeft opgehangen.`); return;
       case 'vol': k.melding = 'Er doen al twee mensen mee.'; k.poging = Date.now(); break;
     }
     toonLobby();
+  }
+  function onthoud(k) {
+    D.kamers[k.id] = { host: k.host ? 1 : 0, naam: k.jij.naam, t: Date.now() };
+    const oud = Object.entries(D.kamers).sort((a, b) => b[1].t - a[1].t).slice(60); for (const [id] of oud) delete D.kamers[id];
+    bewaar();
   }
   function regels(d) {
     if (K.host || K.ronde || !Object.hasOwn(OEF, d.oef) || !TIJDEN.some(x => x[0] === d.m) || (d.oef === K.oef && d.m === K.m)) return;
@@ -170,10 +179,10 @@ const Live = (() => {
   function afronden(nu) {
     const k = K; if (k.mijn === null) return; clearTimeout(k.wacht);
     if (k.jij.eind === null && !nu) { if (!k.jij.binnen) k.wacht = setTimeout(() => { if (K === k) afronden(true); }, 7000); return; }
-    const n = k.mijn, hun = k.jij.eind, van = k.jij.naam || k.weg || 'Je vriend', d = hun === null || (!n && !hun) ? null : { live: 1, van, n: hun, m: k.m, o: k.oef };
+    const n = k.mijn, hun = k.jij.eind, van = k.jij.naam || k.weg || 'Je vriend', d = hun === null || (!n && !hun) ? null : { live: 1, kamer: k.id, van, n: hun, m: k.m, o: k.oef };
     k.ronde = false; k.mijn = null; k.jij.eind = null;
     if (!d && !n) { meld('Niemand telde een herhaling'); return toonLobby(); }
-    if (d) noteerDuel(d, n);
+    if (d) { noteerDuel(d, n); k.gespeeld = true; }
     uitslag({ m: k.m, n, o: k.oef, duel: d }, k.vorig || 0, true); rematch(); toonLobby();
   }
 
@@ -188,21 +197,21 @@ const Live = (() => {
     for (const a of document.querySelectorAll('.tegel .atleet')) a.dataset.o = k.oef;
     $('lCamIk').hidden = !k.zien; $('lCamJij').hidden = $('ander').hidden = !j.cam;
     $('lCam').hidden = !!k.zonderCam; $('lCam').classList.toggle('uit', !k.zien); $('lCam').setAttribute('aria-pressed', !k.zien); $('lCam').setAttribute('aria-label', k.zien ? 'Mijn beeld verbergen' : 'Mijn beeld laten zien');
-    $('lRegels').textContent = k.host || j.binnen ? `${OEF[k.oef].naam} ${modusTekst(k.m)}` : 'Verbinden met je vriend';
-    $('lKies').hidden = !k.host || vast;
-    if (k.host) { const zet = o => { Object.assign(k, o); stuur({ k: 'regels', oef: k.oef, m: k.m }); toonLobby(); }; keuze($('lOef'), oefKeuze, k.oef, oef => zet({ oef })); keuze($('lTijd'), TIJDEN, k.m, m => zet({ m })); }
-    $('lNaamIk').textContent = D.naam || 'Jij'; $('lNaamJij').textContent = j.binnen ? j.naam : k.host ? 'Nog niemand' : 'Je vriend';
+    $('lRegels').textContent = k.host || j.binnen || k.weg ? `${OEF[k.oef].naam} ${modusTekst(k.m)}` : 'Verbinden met je vriend';
+    $('lKies').hidden = vast || !(k.host || j.binnen);
+    { const zet = o => { if (k !== K) return; Object.assign(k, o); stuur({ k: k.host ? 'regels' : 'voorstel', oef: k.oef, m: k.m }); toonLobby(); }; keuze($('lOef'), oefKeuze, k.oef, oef => zet({ oef })); keuze($('lTijd'), TIJDEN, k.m, m => zet({ m })); }
+    $('lNaamIk').textContent = D.naam || 'Jij'; $('lNaamJij').textContent = j.binnen ? j.naam : k.weg ? k.weg : k.host ? 'Nog niemand' : 'Je vriend';
     $('lStatIk').textContent = k.stil ? 'Microfoon uit' : 'Je bent er';
     $('lStatJij').textContent = !j.binnen ? 'Nog niet binnen' : k.ronde && k.mijn !== null ? `Bezig, ${j.n}` : j.klaar ? 'Staat klaar' : j.stil ? 'Microfoon uit' : 'Binnen';
     $('lJij').classList.toggle('leeg', !j.binnen); $('lJij').classList.toggle('klaar', j.klaar);
-    $('lMeld').textContent = k.melding || (k.mijn !== null ? `Wacht op de score van ${wie()}` : !j.binnen ? (k.host ? (k.aan ? 'Stuur de link naar één persoon. Hou dit scherm open.' : 'Duel klaarzetten') : 'Even geduld') : j.klaar ? `${j.naam} wacht op jou.` : 'Zet je telefoon neer en druk allebei op Klaar.');
-    $('lNodig').hidden = !k.host || j.binnen; $('lNodig').disabled = !k.aan; if (j.binnen) $('liveDeel').hidden = true;
+    $('lMeld').textContent = k.melding || (k.mijn !== null ? `Wacht op de score van ${wie()}` : !j.binnen ? (k.weg ? `Wacht op ${k.weg}. Vraag ${k.weg} om ook op Rematch te tikken.` : k.host ? (k.aan ? 'Stuur de link naar één persoon. Hou dit scherm open.' : 'Duel klaarzetten') : 'Even geduld') : j.klaar ? `${j.naam} wacht op jou.` : 'Zet je telefoon neer en druk allebei op Klaar.');
+    $('lNodig').textContent = k.weg ? 'Stuur een seintje' : 'Stuur de link'; $('lNodig').hidden = !(k.host || k.weg) || j.binnen; $('lNodig').disabled = !k.aan; if (j.binnen) $('liveDeel').hidden = true;
     $('lKlaar').hidden = !j.binnen || k.mijn !== null;
     for (const b of [$('lStil'), $('stil')]) { b.classList.toggle('uit', k.stil); b.setAttribute('aria-pressed', k.stil); b.setAttribute('aria-label', k.stil ? 'Microfoon aanzetten' : 'Microfoon uitzetten'); b.hidden = k.zonderMic; }
   }
   const link = () => `${location.href.split('#')[0]}#live-${K.id}-${{ squat: 's', pullup: 'p' }[K.oef] || 'u'}${K.m}-${naamCode(D.naam)}`;
   $('lNodig').onclick = async () => {
-    const text = `Doe je mee met een live duel? ${OEF[K.oef].naam} ${modusTekst(K.m)}, we zien en horen elkaar.`;
+    const text = K.weg ? `Rematch? ${OEF[K.oef].naam} ${modusTekst(K.m)}. Tik op de link, ik zit klaar.` : `Doe je mee met een live duel? ${OEF[K.oef].naam} ${modusTekst(K.m)}, we zien en horen elkaar.`;
     if (navigator.share) { try { await navigator.share({ text, url: link() }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     if (!K) return; $('liveTekst').value = link(); $('liveDeel').hidden = false; $('lNodig').hidden = true;
   };
@@ -215,11 +224,16 @@ const Live = (() => {
     clearInterval(k.iv); clearInterval(k.vuIv); clearTimeout(k.wacht); k.mic.getTracks().forEach(t => t.stop()); k.slot?.release?.().catch?.(() => { }); for (const x of ['stem', 'lCamIk', 'lCamJij', 'ander']) $(x).srcObject = null;
     k.meterIk?.b.disconnect(); setTimeout(() => k.peer?.destroy(), 400);
     try { history.replaceState(null, '', location.pathname + location.search); } catch { }
-    $('lobby').hidden = true; if (gast) uitnodiging({ ...gast, naam: k.jij.naam || k.weg || gast.naam }, true); toon();
+    $('lobby').hidden = true; toon(); const van = k.jij.naam || k.weg;
+    if (gast) uitnodiging({ ...gast, oef: k.oef, m: k.m, naam: van || gast.naam }, true);
+    else if (k.gespeeld) open(`<h2>Duel afgelopen</h2><p>Later nog een keer tegen ${esc(van)}? Tik allebei op Rematch, een nieuwe link is niet nodig. Je vindt de knop ook bij Duels, onder de naam.</p><button class="groot" id="velWeer">Rematch</button><button class="stil" id="velOk">Klaar</button>`,
+      { velWeer: () => { dicht(true); vraag({ oef: k.oef, m: k.m, kamer: k.id, van }); }, velOk: () => dicht() });
   }
   $('lDag').onclick = ophangen; $('nieuwLive').onclick = () => vraag();
   document.addEventListener('visibilitychange', () => { const k = K; if (document.hidden || !k) return; for (const x of ['stem', 'lCamIk', 'lCamJij', 'ander']) if ($(x).srcObject) $(x).play().catch(() => { }); herstel(k); if (k.peer?.disconnected && !k.peer.destroyed) k.peer.reconnect(); navigator.wakeLock?.request('screen').then(l => K === k ? k.slot = l : l.release()).catch(() => { }); });
-  const pak = () => { const m = HASH.exec(location.hash); if (m && !K) uitnodiging({ id: m[1], oef: LETTER[m[2]], m: +m[3] || 0, naam: m[4] ? leesNaam(m[4], m[5]) : '' }); };
+  const pak = () => { const m = HASH.exec(location.hash); if (!m || K) return;
+    if (D.kamers[m[1]]?.host) return vraag({ oef: LETTER[m[2]], m: +m[3] || 0, kamer: m[1], van: D.kamers[m[1]].naam });   // je eigen link: jij bent weer de maker
+    uitnodiging({ id: m[1], oef: LETTER[m[2]], m: +m[3] || 0, naam: m[4] ? leesNaam(m[4], m[5]) : '' }); };
   addEventListener('hashchange', pak); pak();
   return { get k() { return K; }, vraag, klaar, inPositie, mislukt, gestopt, ophangen, rep: n => stuur({ k: 'n', n }) };
 })();
