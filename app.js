@@ -9,17 +9,37 @@ const SLEUTEL = 'opdruk1';
 const MODI = [[0, 'Vrij'], [30, '30 s'], [60, '60 s'], [120, '2 min']], GELUID = [['piep', 'Piep'], ['stem', 'Stem telt'], ['uit', 'Uit']];
 const modusTekst = m => m ? `in ${m === 120 ? '2 minuten' : m + ' seconden'}` : 'zonder tijdslimiet';
 
+const OEF = {
+  pushup: { een: 'push-up', veel: 'push-ups', naam: 'Push-ups', deel: 'armen', rust: 165,
+    zoek: 'Ik zie je armen nog niet. Schuif je telefoon iets naar achteren.', staat: 'Ga in push-uphouding, dan begint het', ondiep: 'Dieper zakken, die telt niet',
+    stappen: ['Zet hem rechtop op de grond, met het scherm naar je toe.', 'Ga 1 tot 2 meter ervoor in push-uphouding.', 'Zorg dat je gezicht, schouders en handen in beeld zijn.'] },
+  squat: { een: 'squat', veel: 'squats', naam: 'Squats', deel: 'benen', rust: 166,
+    zoek: 'Ik zie je benen nog niet. Ga verder naar achteren staan.', staat: 'Ga rechtop staan, dan begint het', ondiep: 'Dieper zakken, die telt niet',
+    stappen: ['Zet hem rechtop op de grond, met het scherm naar je toe.', 'Ga 2 tot 3 meter ervoor staan.', 'Zorg dat je hele lichaam in beeld is, ook je voeten.'] },
+  pullup: { een: 'pull-up', veel: 'pull-ups', naam: 'Pull-ups', deel: 'armen', rust: 155,
+    zoek: 'Ik zie je armen nog niet. Zet je telefoon iets verder weg.', staat: 'Ga aan de stang hangen, dan begint het', ondiep: 'Hoger optrekken, die telt niet',
+    stappen: ['Zet hem rechtop neer, recht voor de stang.', 'Hou 2 tot 3 meter afstand.', 'Zorg dat de stang, je handen en je schouders in beeld zijn.'] }
+};
+const OEFS = Object.keys(OEF), oefKeuze = OEFS.map(o => [o, OEF[o].naam]);
+const woord = (o, n) => n === 1 ? OEF[o].een : OEF[o].veel;
+
 /* ---------- opslag ---------- */
-let D = { doel: 30, naam: '', geluid: 'piep', modus: 0, sets: [], duels: [] };
+/* Een set: {id, t, n, m, o?, tik?, hand?}; zonder o is het een push-up. Water: {t, ml}. */
+let D = { naam: '', geluid: 'piep', modus: 0, oef: 'pushup', sets: [], duels: [], water: [] };
 try { D = { ...D, ...JSON.parse(localStorage.getItem(SLEUTEL) || '{}') }; } catch {}
+D.doelen = { pushup: +D.doel || 30, squat: 30, pullup: 10, water: 2000, ...D.doelen }; delete D.doel;
+if (!OEF[D.oef]) D.oef = 'pushup';
+if (typeof D.uitleg !== 'object' || !D.uitleg) D.uitleg = D.uitleg ? { pushup: 1 } : {};
+const oefVan = x => x.o || 'pushup';
 const bewaar = () => { try { localStorage.setItem(SLEUTEL, JSON.stringify(D)); } catch {} };
 const dag = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 const dagTerug = n => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n).getTime(); };
-const totaal = d => D.sets.reduce((s, x) => s + (dag(x.t) === d ? x.n : 0), 0);
-const record = m => D.sets.reduce((s, x) => x.m === m ? Math.max(s, x.n) : s, 0);
+const totaal = (d, o) => D.sets.reduce((s, x) => s + (dag(x.t) === d && (!o || oefVan(x) === o) ? x.n : 0), 0);
+const water = d => D.water.reduce((s, x) => s + (dag(x.t) === d ? x.ml : 0), 0);
+const record = (m, o = D.oef) => D.sets.reduce((s, x) => x.m === m && !x.hand && oefVan(x) === o ? Math.max(s, x.n) : s, 0);
 
 /* ---------- schermen, paneel, keuzebalk ---------- */
-const TABS = ['vandaag', 'voortgang', 'duels', 'jij'];
+const TABS = ['vandaag', 'dashboard', 'duels', 'jij'];
 let tab = 'vandaag';
 function naar(t) {
   if (t === tab) { $('s-' + t).scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -27,6 +47,7 @@ function naar(t) {
   for (const x of TABS) $('s-' + x).hidden = x !== t;
   $('s-' + t).style.setProperty('--van', i > van ? '28px' : '-28px'); $('s-' + t).scrollTop = 0;
   zetBalk(); toon();
+  if (t === 'dashboard') { const s = $('s-dashboard'); s.classList.add('vers'); setTimeout(() => s.classList.remove('vers'), 1000); }
 }
 function zetBalk() { $('balk').style.setProperty('--i', TABS.indexOf(tab)); for (const b of $('balk').querySelectorAll('button')) b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }
 $('balk').onclick = e => { const b = e.target.closest('button'); if (b) naar(b.dataset.tab); };
@@ -92,17 +113,17 @@ function naamCode(s) {
   return /^[A-Za-z0-9]+$/.test(s) ? 'n-' + s : 'h-' + [...new TextEncoder().encode(s)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 function leesDuel() {
-  const m = /^#duel-(\d{1,3})-(\d{1,4})-([nh])-([A-Za-z0-9]{0,160})$/.exec(location.hash);
+  const m = /^#duel-(\d{1,3})-(\d{1,4})-([nh])-([A-Za-z0-9]{0,160})(?:-([sp]))?$/.exec(location.hash);
   if (!m || !MODI.some(x => x[0] === +m[1])) return null;
   let van = m[4];
   if (m[3] === 'h') { try { van = new TextDecoder().decode(new Uint8Array((van.match(/../g) || []).map(x => parseInt(x, 16)))); } catch { van = ''; } }
-  return { m: +m[1], n: +m[2], van: van.slice(0, 20) || 'Een vriend' };
+  return { m: +m[1], n: +m[2], van: van.slice(0, 20) || 'Een vriend', o: { s: 'squat', p: 'pullup' }[m[5]] || 'pushup' };
 }
-function duelLink(m, n) {
+function duelLink(m, n, o) {
   const basis = inClaude && CLAUDE_LINK ? CLAUDE_LINK : location.href.split('#')[0];
-  return `${basis}#duel-${m}-${n}-${naamCode(D.naam || 'Een vriend')}`;
+  return `${basis}#duel-${m}-${n}-${naamCode(D.naam || 'Een vriend')}${{ squat: '-s', pullup: '-p' }[o] || ''}`;
 }
-function pakDuel() { const d = leesDuel(); if (d) { duel = d; D.modus = d.m; naar('vandaag'); toon(); } }
+function pakDuel() { const d = leesDuel(); if (d) { duel = d; D.modus = d.m; D.oef = d.o; naar('vandaag'); toon(); } }
 addEventListener('hashchange', pakDuel);
 function sluitDuel() { duel = null; try { history.replaceState(null, '', location.pathname + location.search); } catch { } toon(); }
 $('duelWeg').onclick = sluitDuel;
@@ -112,70 +133,151 @@ const wanneer = t => { const d = dag(t), u = new Date(t).toLocaleTimeString('nl-
   return (d === dagTerug(0) ? 'Vandaag' : d === dagTerug(1) ? 'Gisteren' : new Date(t).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })) + ' ' + u; };
 let alles = false;
 function toon() {
-  const n = totaal(dagTerug(0)), hoog = record(D.modus);
-  tel($('nu'), n); document.querySelector('h1').dataset.l = Math.min(4, String(n).length); $('doelTekst').textContent = D.doel; $('van').textContent = n;
-  $('nog').textContent = n >= D.doel ? 'Doel gehaald' : n ? `Nog ${D.doel - n}` : 'Vandaag';
-  $('vol').style.width = Math.min(100, n / D.doel * 100) + '%';
-  $('meter').setAttribute('aria-label', `${n} van ${D.doel} push-ups vandaag`);
+  const o = D.oef, doel = D.doelen[o], n = totaal(dagTerug(0), o);
+  keuze($('oefeningen'), oefKeuze, o, x => { if (duel) return; D.oef = x; bewaar(); toon(); }); $('oefeningen').hidden = !!duel;
+  document.querySelector('.podium').dataset.o = $('atleet').dataset.o = o;
+  tel($('nu'), n); $('nuTekst').textContent = ` ${woord(o, n)} vandaag`; document.querySelector('h1').dataset.l = Math.min(4, String(n).length); $('doelTekst').textContent = doel; $('van').textContent = n;
+  $('nog').textContent = n >= doel ? 'Doel gehaald' : n ? `Nog ${doel - n}` : 'Vandaag';
+  $('vol').style.width = Math.min(100, n / doel * 100) + '%';
+  $('meter').setAttribute('aria-label', `${n} van ${doel} ${OEF[o].veel} vandaag`);
+  $('startTik').textContent = o === 'pushup' ? 'Zonder camera' : 'Zelf invullen';
   $('duelKaart').hidden = !duel; $('modi').hidden = !!duel;
-  if (duel) { $('duelTitel').textContent = `${duel.van} deed er ${duel.n}`; $('duelUitleg').textContent = `Doe er meer, ${modusTekst(duel.m)}`; }
+  if (duel) { $('duelTitel').textContent = `${duel.van} deed er ${duel.n}`; $('duelUitleg').textContent = `Doe meer ${OEF[duel.o].veel}, ${modusTekst(duel.m)}`; }
   keuze($('modi'), MODI, D.modus, m => { D.modus = m; bewaar(); toon(); });
   keuze($('geluid'), GELUID, D.geluid, g => { D.geluid = g; bewaar(); wekGeluid(); geluidRep(1); toon(); });
-  const dagen = [6, 5, 4, 3, 2, 1, 0].map(i => ({ d: dagTerug(i), n: totaal(dagTerug(i)), nu: !i })), top = Math.max(D.doel, ...dagen.map(x => x.n));
-  $('stippen').innerHTML = dagen.map(x => `<i class="${x.n >= D.doel ? 'vol' : x.n ? 'deels' : ''}"></i>`).join('');
-  const gehaald = dagen.filter(x => x.n >= D.doel).length;
-  $('stippen').setAttribute('aria-label', `Doel gehaald op ${gehaald} van de laatste 7 dagen`);
-  if (tab === 'voortgang') {
-    $('weekTotaal').textContent = dagen.reduce((s, x) => s + x.n, 0); $('weekTekst').textContent = 'in 7 dagen';
-    $('week').innerHTML = `<hr style="--h:${Math.round(D.doel / top * 124)}px">` + dagen.map((x, k) => `<div class="${x.nu ? 'nu' : ''}"><b>${x.n || ''}</b><i class="${x.n ? x.n >= D.doel ? 'gehaald' : '' : 'leeg'}" style="--k:${k};height:${Math.round(x.n / top * 124)}px"></i><span>${new Date(x.d).toLocaleDateString('nl-NL', { weekday: 'short' })}</span></div>`).join('');
-    let reeks = 0; for (let i = totaal(dagTerug(0)) ? 0 : 1; totaal(dagTerug(i)); i++) reeks++;
-    $('cijfers').innerHTML = [[reeks, reeks === 1 ? 'dag op rij' : 'dagen op rij'], [D.sets.reduce((s, x) => s + x.n, 0), 'in totaal']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
-    $('records').innerHTML = MODI.map(([m]) => `<div class="regel"><span>${m ? (m === 120 ? '2 minuten' : m + ' seconden') : 'Vrij'}</span><b>${record(m) || '–'}</b></div>`).join('');
-    const s = [...D.sets].reverse();
-    $('sets').innerHTML = s.length ? '<div class="lijst">' + (alles ? s : s.slice(0, 5)).map(x => `<div class="rij"><b>${+x.n}</b><span>${wanneer(x.t)}<small>${x.m ? modusTekst(x.m) : 'vrij'}${x.tik ? ', zonder camera' : ''}</small></span><button data-wis="${esc(x.id)}" aria-label="Wis set van ${+x.n}"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7"/></svg></button></div>`).join('') + '</div>' + (s.length > 5 ? `<button class="meer" id="meer">${alles ? 'Toon minder' : `Toon alle ${s.length}`}</button>` : '')
-      : '<div class="leegte"><b>Nog geen sets</b>Je eerste set komt hier te staan.</div>';
-  }
+  const week = [6, 5, 4, 3, 2, 1, 0].map(dagTerug);
+  $('stippen').innerHTML = week.map(d => { const x = totaal(d, o); return `<i class="${x >= doel ? 'vol' : x ? 'deels' : ''}"></i>`; }).join('');
+  $('stippen').setAttribute('aria-label', `Doel gehaald op ${week.filter(d => totaal(d, o) >= doel).length} van de laatste 7 dagen`);
+  if (tab === 'dashboard') toonDashboard(week);
   if (tab === 'duels') {
     $('tussen').hidden = !D.duels.length;
     $('wGewonnen').textContent = D.duels.filter(d => d.mijn > d.hun).length; $('wVerloren').textContent = D.duels.filter(d => d.mijn < d.hun).length;
-    $('duels').innerHTML = D.duels.length ? '<div class="lijst">' + [...D.duels].reverse().slice(0, 20).map(d => `<div class="rij"><b>${+d.mijn}</b><span>${d.mijn > d.hun ? 'Gewonnen van' : d.mijn < d.hun ? 'Verloren van' : 'Gelijk met'} ${esc(d.van)}<small>${esc(d.van)} deed er ${+d.hun}, ${modusTekst(d.m)}</small></span></div>`).join('') + '</div>'
+    $('duels').innerHTML = D.duels.length ? '<div class="lijst">' + [...D.duels].reverse().slice(0, 20).map(d => `<div class="rij"><b>${+d.mijn}</b><span>${d.mijn > d.hun ? 'Gewonnen van' : d.mijn < d.hun ? 'Verloren van' : 'Gelijk met'} ${esc(d.van)}<small>${esc(d.van)} deed er ${+d.hun}, ${OEF[d.o]?.veel || 'push-ups'} ${modusTekst(d.m)}</small></span></div>`).join('') + '</div>'
       : '<div class="leegte"><b>Nog geen duels</b>Doe een set en stuur je score als link. Je vriend opent hem, doet ook een set en stuurt een score terug.</div>';
   }
 }
+
+/* ---------- dashboard ---------- */
+let kijk1 = D.oef, maand = 0;
+const getal = n => n.toLocaleString('nl-NL'), liter = ml => (ml / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 2 });
+/* Balken bijwerken in plaats van opnieuw maken, dan groeien ze vloeiend mee. */
+function balken(el, week, waarde, doel, hoogte, tekst) {
+  const w = week.map(waarde), top = Math.max(doel, ...w);
+  if (!el.firstChild) el.innerHTML = '<hr>' + week.map((d, k) => `<div><b></b><i style="--k:${k}"></i><span></span></div>`).join('');
+  el.firstChild.style.setProperty('--h', Math.round(doel / top * hoogte) + 'px');
+  week.forEach((d, k) => { const v = el.children[k + 1], [b, i, s] = v.children; v.className = k === 6 ? 'nu' : ''; b.textContent = w[k] ? tekst(w[k]) : ''; b.hidden = !w[k]; i.className = w[k] ? w[k] >= doel ? 'gehaald' : '' : 'leeg'; i.style.height = Math.round(w[k] / top * hoogte) + 'px'; s.textContent = new Date(d).toLocaleDateString('nl-NL', { weekday: 'short' }); });
+  return w;
+}
+function toonDashboard(week) {
+  const nu = dagTerug(0), W = water(nu);
+  const ringen = [...OEFS.map(o => [o, OEF[o].naam, totaal(nu, o), D.doelen[o], getal]), ['water', 'Water', W, D.doelen.water, liter]];
+  const R = $('ringen');
+  if (!R.firstChild) R.innerHTML = ringen.map(([o, naam]) => `<button data-o="${o}"><span><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9155"/><circle cx="18" cy="18" r="15.9155" stroke-dasharray="100 100"/></svg><b></b></span>${naam}</button>`).join('');
+  ringen.forEach(([, naam, n, doel, f], i) => { const b = R.children[i], c = b.querySelectorAll('circle')[1]; c.style.strokeDashoffset = 100 - Math.min(100, n / doel * 100); c.style.opacity = n ? 1 : 0; b.querySelector('b').textContent = f(n); b.setAttribute('aria-label', `${naam}: ${f(n)} van ${f(doel)}`); });
+
+  keuze($('kijk'), oefKeuze, kijk1, x => { kijk1 = x; toon(); });
+  const w = balken($('week'), week, d => totaal(d, kijk1), D.doelen[kijk1], 124, getal), som = w.reduce((a, b) => a + b, 0), beste = w.indexOf(Math.max(...w));
+  $('weekTotaal').textContent = getal(som);
+  $('weekTekst').textContent = som ? `in 7 dagen, beste dag ${new Date(week[beste]).toLocaleDateString('nl-NL', { weekday: 'short' })}` : `${OEF[kijk1].veel} in 7 dagen`;
+
+  let reeks = 0; for (let i = totaal(nu) ? 0 : 1; totaal(dagTerug(i)); i++) reeks++;
+  $('cijfers').innerHTML = [[reeks, reeks === 1 ? 'dag op rij' : 'dagen op rij'], [getal(D.sets.reduce((s, x) => s + (oefVan(x) === kijk1 ? x.n : 0), 0)), `${OEF[kijk1].veel} in totaal`]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
+
+  balken($('waterWeek'), week, water, D.doelen.water, 76, liter);
+  $('waterNu').textContent = liter(W); $('waterTekst').textContent = `van ${liter(D.doelen.water)} liter water vandaag`; $('waterTerug').disabled = !W;
+
+  const h = new Date(), m1 = new Date(h.getFullYear(), h.getMonth() + maand, 1), dagen = new Date(m1.getFullYear(), m1.getMonth() + 1, 0).getDate();
+  $('maandNaam').textContent = m1.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' }); $('maandVerder').disabled = maand >= 0;
+  let k = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map(x => `<span>${x}</span>`).join('') + '<i></i>'.repeat((m1.getDay() + 6) % 7);
+  for (let i = 1; i <= dagen; i++) { const d = new Date(m1.getFullYear(), m1.getMonth(), i).getTime(), vol = OEFS.some(o => totaal(d, o) >= D.doelen[o]), iets = totaal(d); k += `<i class="${vol ? 'vol' : iets ? 'deels' : ''}${d === nu ? ' nu' : ''}"${iets ? ` role="img" aria-label="${i}, ${vol ? 'doel gehaald' : 'getraind'}"` : ''}>${i}</i>`; }
+  $('kalender').innerHTML = k;
+
+  $('recordKop').textContent = `Records ${OEF[kijk1].veel}`;
+  $('records').innerHTML = MODI.map(([m]) => `<div class="regel"><span>${m ? (m === 120 ? '2 minuten' : m + ' seconden') : 'Vrij'}</span><b>${record(m, kijk1) || '–'}</b></div>`).join('');
+  const s = [...D.sets].reverse();
+  $('sets').innerHTML = s.length ? '<div class="lijst">' + (alles ? s : s.slice(0, 5)).map(x => `<div class="rij"><b>${+x.n}</b><span>${OEF[oefVan(x)].naam}<small>${wanneer(x.t)}, ${x.hand ? 'zelf ingevuld' : (x.m ? modusTekst(x.m) : 'vrij') + (x.tik ? ', zonder camera' : '')}</small></span><button data-wis="${esc(x.id)}" aria-label="Wis set van ${+x.n}"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7"/></svg></button></div>`).join('') + '</div>' + (s.length > 5 ? `<button class="meer" id="meer">${alles ? 'Toon minder' : `Toon alle ${s.length}`}</button>` : '')
+    : '<div class="leegte"><b>Nog geen sets</b>Je eerste set komt hier te staan.</div>';
+}
+$('ringen').onclick = e => { const o = e.target.closest('button')?.dataset.o; if (!o) return; if (OEF[o]) { kijk1 = o; toon(); } (o === 'water' ? $('waterNu') : $('weekKaart')).scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+const drink = ml => { D.water.push({ t: Date.now(), ml }); bewaar(); toon(); };
+$('glas').onclick = () => drink(250); $('fles').onclick = () => drink(500);
+$('waterTerug').onclick = () => { const i = D.water.findLastIndex(x => dag(x.t) === dagTerug(0)); if (i >= 0) { D.water.splice(i, 1); bewaar(); toon(); } };
+$('maandTerug').onclick = () => { maand--; toon(); }; $('maandVerder').onclick = () => { maand++; toon(); };
+const PM = ['<path d="M6 12h12"/>', '<path d="M6 12h12M12 6v12"/>'].map(p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
+function invullen(o) {
+  open(`<h2>Set invullen</h2><div class="keuze" id="velOef" role="group" aria-label="Oefening"></div><div class="invul"><button id="velMin" aria-label="Minder">${PM[0]}</button><input id="velN" type="number" inputmode="numeric" min="1" max="999" value="10" aria-label="Aantal"><button id="velPlus" aria-label="Meer">${PM[1]}</button></div><button class="groot" id="velBewaar">Bewaar</button>`,
+    { velMin: () => zetN(-1), velPlus: () => zetN(1), velBewaar: () => { const n = Math.round(+$('velN').value); if (!(n > 0 && n < 1000)) return $('velN').focus(); const t = Date.now(); D.sets.push({ id: t.toString(36), t, n, m: 0, hand: 1, ...(o !== 'pushup' && { o }) }); bewaar(); dicht(); toon(); } });
+  const zetN = d => { $('velN').value = Math.max(1, Math.min(999, (Math.round(+$('velN').value) || 0) + d)); };
+  const zet = () => keuze($('velOef'), oefKeuze, o, x => { o = x; zet(); }); zet();
+}
+$('zelf').onclick = () => invullen(kijk1);
+
+/* ---------- export en import ---------- */
+const twee = n => String(n).padStart(2, '0');
+function csv() {
+  const rij = (t, soort, n, eenheid, m, hoe) => { const d = new Date(t); return [`${d.getFullYear()}-${twee(d.getMonth() + 1)}-${twee(d.getDate())}`, `${twee(d.getHours())}:${twee(d.getMinutes())}:${twee(d.getSeconds())}`, soort, n, eenheid, m || '', hoe].join(';'); };
+  const r = [...D.sets.map(x => [x.t, rij(x.t, oefVan(x), x.n, 'herhalingen', x.m, x.hand ? 'hand' : x.tik ? 'neus' : 'camera')]), ...D.water.map(x => [x.t, rij(x.t, 'water', x.ml, 'ml', 0, 'hand')])].sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  return '\ufeff' + ['datum;tijd;soort;aantal;eenheid;tijdslimiet_sec;manier', ...r].join('\r\n') + '\r\n';
+}
+const meld = (t, knop, f) => { const T = $('toast'); T.firstElementChild.textContent = t; T.lastElementChild.hidden = !knop; T.lastElementChild.textContent = knop || ''; T.lastElementChild.onclick = () => { f?.(); T.hidden = true; }; T.hidden = false; clearTimeout(toastKlok); toastKlok = setTimeout(() => T.hidden = true, 6000); };
+$('exporteer').onclick = async () => {
+  if (!D.sets.length && !D.water.length) return meld('Er is nog niets om te exporteren');
+  const naam = `opdruk-${new Date().toLocaleDateString('sv')}.csv`, f = new File([csv()], naam, { type: 'text/csv' });
+  if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = naam; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('importeer').onclick = () => $('bestand').click();
+$('bestand').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const sec = t => Math.floor(t / 1000), al = new Set([...D.sets.map(x => sec(x.t) + oefVan(x) + x.n), ...D.water.map(x => sec(x.t) + 'water' + x.ml)]); let bij = 0, goed = 0;
+  for (const regel of (await f.text()).split(/\r?\n/)) {
+    const [d, u, soort, aantal, , m, hoe] = regel.split(/[;,]/), t = /^\d{4}-\d\d-\d\d$/.test(d.replace('\ufeff', '')) ? new Date(`${d.replace('\ufeff', '')}T${u}`).getTime() : NaN, n = Math.round(+aantal);
+    if (!(t > 0) || !(n > 0 && n < 100000) || !(OEF[soort] || soort === 'water')) continue;
+    goed++; const s = sec(t) + soort + n; if (al.has(s)) continue; al.add(s); bij++;
+    if (soort === 'water') D.water.push({ t, ml: n });
+    else D.sets.push({ id: t.toString(36) + bij, t, n, m: MODI.some(x => x[0] === +m) ? +m : 0, ...(soort !== 'pushup' && { o: soort }), ...(hoe === 'neus' && { tik: 1 }), ...(hoe === 'hand' && { hand: 1 }) });
+  }
+  D.sets.sort((a, b) => a.t - b.t); D.water.sort((a, b) => a.t - b.t); bewaar(); toon();
+  meld(!goed ? 'Dit is geen export van Opdruk' : bij ? `${bij} ${bij === 1 ? 'regel' : 'regels'} teruggezet` : 'Alles stond er al in');
+};
 let toastKlok;
 $('sets').onclick = e => {
   if (e.target.id === 'meer') { alles = !alles; return toon(); }
   const id = e.target.closest('[data-wis]')?.dataset.wis; if (!id) return;
   const i = D.sets.findIndex(x => x.id === id), weg = D.sets.splice(i, 1)[0]; bewaar(); toon();
-  const T = $('toast'); T.firstElementChild.textContent = `Set van ${weg.n} gewist`; T.hidden = false;
-  T.lastElementChild.onclick = () => { D.sets.push(weg); D.sets.sort((a, b) => a.t - b.t); bewaar(); toon(); T.hidden = true; };
-  clearTimeout(toastKlok); toastKlok = setTimeout(() => T.hidden = true, 6000);
+  meld(`Set van ${weg.n} gewist`, 'Zet terug', () => { D.sets.push(weg); D.sets.sort((a, b) => a.t - b.t); bewaar(); toon(); });
 };
-$('naam').value = D.naam; $('doel').value = D.doel;
+$('naam').value = D.naam;
 $('naam').oninput = e => { D.naam = e.target.value; bewaar(); };
-$('doel').oninput = e => { const v = Math.round(+e.target.value); if (v > 0 && v <= 2000) { D.doel = v; bewaar(); toon(); } };
-$('doel').onblur = e => { e.target.value = D.doel; };
-const stapDoel = d => { D.doel = Math.max(5, Math.min(2000, (d > 0 ? Math.floor(D.doel / 5) : Math.ceil(D.doel / 5)) * 5 + d)); $('doel').value = D.doel; bewaar(); toon(); };
-$('min').onclick = () => stapDoel(-5); $('plus').onclick = () => stapDoel(5);
-$('naam').onkeydown = $('doel').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+const DOELEN = [...OEFS.map(o => [o, OEF[o].naam, 5, 2000]), ['water', 'Water in ml', 250, 10000]];
+$('doelen').innerHTML = DOELEN.map(([o, naam]) => `<div class="regel"><label for="doel-${o}">${naam}</label><span class="stap"><button data-d="-1" aria-label="${naam} lager">${PM[0]}</button><input id="doel-${o}" type="number" inputmode="numeric" min="1" enterkeyhint="done"><button data-d="1" aria-label="${naam} hoger">${PM[1]}</button></span></div>`).join('');
+DOELEN.forEach(([o, , stap, max], i) => {
+  const rij = $('doelen').children[i], inp = $('doel-' + o); inp.value = D.doelen[o];
+  rij.onclick = e => { const d = +e.target.closest('button')?.dataset.d; if (!d) return; const v = D.doelen[o]; D.doelen[o] = Math.max(stap, Math.min(max, (d > 0 ? Math.floor(v / stap) : Math.ceil(v / stap)) * stap + d * stap)); inp.value = D.doelen[o]; bewaar(); toon(); };
+  inp.oninput = () => { const v = Math.round(+inp.value); if (v > 0 && v <= max) { D.doelen[o] = v; bewaar(); toon(); } };
+  inp.onblur = () => { inp.value = D.doelen[o]; }; inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+});
+$('naam').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 
 /* ---------- panelen ---------- */
 const TELEFOON = '<svg viewBox="0 0 42 74"><path fill="#071827" d="M9 1h24a8 8 0 0 1 8 8v56a8 8 0 0 1-8 8H9a8 8 0 0 1-8-8V9a8 8 0 0 1 8-8z"/><path fill="#d4ff00" d="M10 6h22a4 4 0 0 1 4 4v54a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z"/></svg>';
 function uitleg(start) {
-  open(`<h2>Zet je telefoon neer</h2><div class="opstel"><div class="atleet"></div>${TELEFOON}</div>
-    <ol class="stappen"><li>Zet hem rechtop op de grond, met het scherm naar je toe.</li><li>Ga 1 tot 2 meter ervoor in push-uphouding.</li><li>Zorg dat je gezicht, schouders en handen in beeld zijn.</li></ol>
+  open(`<h2>Zet je telefoon neer</h2><div class="opstel"><div class="atleet" data-o="${D.oef}"></div>${TELEFOON}</div>
+    <ol class="stappen">${OEF[D.oef].stappen.map(x => `<li>${x}</li>`).join('')}</ol>
     <button class="groot" id="velStart">${start ? 'Start' : 'Begrepen'}</button><p class="klein">Er wordt geen video opgeslagen of verstuurd.</p>`,
-    { velStart: () => { D.uitleg = 1; bewaar(); dicht(start); if (start) begin(false); } });
+    { velStart: () => { D.uitleg[D.oef] = 1; bewaar(); dicht(start); if (start) begin(false); } });
 }
-const fout = tekst => open(`<h2>De camera start niet</h2><p>${tekst}</p><button class="groot" id="velWeer">Probeer opnieuw</button><button class="stil" id="velTik">Zonder camera</button>`,
-  { velWeer: () => { dicht(true); begin(false); }, velTik: () => { dicht(true); begin(true); } });
+const fout = tekst => open(`<h2>De camera start niet</h2><p>${tekst}</p><button class="groot" id="velWeer">Probeer opnieuw</button><button class="stil" id="velTik">${D.oef === 'pushup' ? 'Zonder camera' : 'Zelf invullen'}</button>`,
+  { velWeer: () => { dicht(true); begin(false); }, velTik: () => { dicht(true); zonder(); } });
+const zonder = () => D.oef === 'pushup' ? begin(true) : invullen(D.oef);
 $('hulp').onclick = $('hulp2').onclick = () => uitleg(false);
 $('nieuwDuel').onclick = () => {
-  let m = D.modus || 30;
-  open(`<h2>Daag iemand uit</h2><p>Doe eerst zelf een set. Daarna stuur je je score als link.</p><div class="keuze" id="velModi" role="group" aria-label="Hoe lang"></div><button class="groot" id="velGa">Start je set</button><button class="stil" id="velTik">Zonder camera</button>`,
+  let m = D.modus || 30, o = D.oef;
+  open(`<h2>Daag iemand uit</h2><p>Doe eerst zelf een set. Daarna stuur je je score als link.</p><div class="keuze" id="velOef" role="group" aria-label="Oefening"></div><div class="keuze" id="velModi" role="group" aria-label="Hoe lang"></div><button class="groot" id="velGa">Start je set</button><button class="stil" id="velTik">Zonder camera</button>`,
     { velGa: () => ga(false), velTik: () => ga(true) });
   const zet = () => keuze($('velModi'), MODI.slice(1), m, x => { m = x; zet(); }); zet();
-  const ga = tik => { dicht(true); if (duel) sluitDuel(); D.modus = m; bewaar(); naar('vandaag'); begin(tik); };
+  const zetO = () => { keuze($('velOef'), oefKeuze, o, x => { o = x; zetO(); }); $('velTik').hidden = o !== 'pushup'; }; zetO();
+  const ga = tik => { dicht(true); if (duel) sluitDuel(); D.modus = m; D.oef = o; bewaar(); naar('vandaag'); begin(tik); };
 };
 
 /* ---------- geluid ---------- */
@@ -221,7 +323,8 @@ const hint = t => { if ($('hint').textContent !== t) $('hint').textContent = t; 
 const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 async function begin(tik) {
   wekGeluid();
-  const s = S = { tik, m: duel ? duel.m : D.modus, duel, n: 0, fase: 'laden', teller: new Opdruk.Teller(), t0: 0, stroom: null, slot: null };
+  const o = duel ? duel.o : D.oef;
+  const s = S = { tik, o, m: duel ? duel.m : D.modus, duel, n: 0, fase: 'laden', teller: new Opdruk.Teller(o), t0: 0, stroom: null, slot: null };
   $('live').hidden = false; $('live').classList.toggle('tik', tik);
   $('teller').textContent = ''; $('klok').textContent = s.m ? mmss(s.m) : ''; $('stop').textContent = 'Stop';
   $('tegen').textContent = s.duel ? `${s.duel.van}: ${s.duel.n}` : '';
@@ -260,12 +363,12 @@ function kijk(s) {
   s.vt = v.currentTime; s.vorig = nu;
   const ts = laatsteTs = Math.max(laatsteTs + 1, Math.round(nu));
   let r; try { r = model.detectForVideo(v, ts); } catch { return; }
-  const l = r.landmarks[0], m = Opdruk.meet(l, r.worldLandmarks[0], v.videoWidth / v.videoHeight), u = s.teller.voeg(m, nu);
-  tekenLijnen(v, l, u.klaar);
-  $('diepte').firstElementChild.style.height = u.hoek ? Math.max(0, Math.min(100, (165 - u.hoek) / (165 - Opdruk.INST.laag) * 100)) + '%' : '0';
+  const l = r.landmarks[0], m = Opdruk.meet(l, r.worldLandmarks[0], v.videoWidth / v.videoHeight, s.o), u = s.teller.voeg(m, nu);
+  tekenLijnen(v, l, u.klaar, s.o); const I = Opdruk.OEF[s.o], rust = OEF[s.o].rust;
+  $('diepte').firstElementChild.style.height = u.hoek ? Math.max(0, Math.min(100, (rust - u.hoek) / (rust - I.laag) * 100)) + '%' : '0';
   if (s.fase === 'zoek') {
     if (u.klaar) { if (s.m) { s.fase = 'aftel'; s.af = nu; s.cijfer = 4; } else { s.fase = 'loopt'; s.t0 = nu; $('teller').textContent = '0'; hint('Ga'); piep(1320, .3); } }
-    else hint(u.reden === 'zoek' ? 'Ik zie je armen nog niet. Schuif je telefoon iets naar achteren.' : 'Ga in push-uphouding, dan begint het');
+    else hint(OEF[s.o][u.reden === 'zoek' ? 'zoek' : 'staat']);
   } else if (s.fase === 'aftel') {
     if (!u.klaar) { s.fase = 'zoek'; $('teller').textContent = ''; return; }
     const c = 3 - Math.floor((nu - s.af) / 1000);
@@ -275,15 +378,15 @@ function kijk(s) {
   }
   if (s.fase !== 'loopt') return;
   if (u.rep) { hint(''); teltMee(s, nu); }
-  else if (u.ondiep) { hint('Dieper zakken, die telt niet'); piep(220, .25); s.hintTot = nu + 1800; }
-  else if (nu > (s.hintTot || 0)) hint(u.reden === 'zoek' ? 'Ik zie je armen niet' : s.n || nu - s.t0 > 2500 ? '' : 'Ga');
+  else if (u.ondiep) { hint(OEF[s.o].ondiep); piep(220, .25); s.hintTot = nu + 1800; }
+  else if (nu > (s.hintTot || 0)) hint(u.reden === 'zoek' ? `Ik zie je ${OEF[s.o].deel} niet` : s.n || nu - s.t0 > 2500 ? '' : 'Ga');
 }
 function klokTik(s, over) { if (over !== s.over && over >= 0) { s.over = over; $('klok').textContent = mmss(over); if (over <= 3 && over) piep(660); } }
-function tekenLijnen(v, l, ok) {
+function tekenLijnen(v, l, ok, o) {
   const c = $('lijnen'), w = v.videoWidth, h = v.videoHeight; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const x = c.getContext('2d'); x.clearRect(0, 0, w, h); if (!l) return;
   x.lineWidth = w / 70; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = ok ? '#d4ff00' : '#ffffffaa';
-  for (const r of [[15, 13, 11, 12, 14, 16]]) { x.beginPath(); r.forEach((i, k) => x[k ? 'lineTo' : 'moveTo'](l[i].x * w, l[i].y * h)); x.stroke(); }
+  for (const r of o === 'squat' ? [[27, 25, 23, 24, 26, 28]] : [[15, 13, 11, 12, 14, 16]]) { x.beginPath(); r.forEach((i, k) => x[k ? 'lineTo' : 'moveTo'](l[i].x * w, l[i].y * h)); x.stroke(); }
 }
 /* Neusmodus: elke aanraking is een push-up, de eerste start de klok. */
 $('live').addEventListener('pointerdown', e => {
@@ -300,22 +403,22 @@ function ruimOp() {
 function stop() {
   const s = S; if (!s) return; ruimOp();
   if (!s.n) return toon();
-  const vorigRecord = record(s.m), nu = Date.now();
-  D.sets.push({ id: nu.toString(36), t: nu, n: s.n, m: s.m, ...(s.tik && { tik: 1 }) });
-  let kop = s.n > vorigRecord && vorigRecord ? 'Nieuw record' : 'Goed gedaan', tekst = `push-up${s.n === 1 ? '' : 's'} ${modusTekst(s.m)}`;
+  const vorigRecord = record(s.m, s.o), nu = Date.now();
+  D.sets.push({ id: nu.toString(36), t: nu, n: s.n, m: s.m, ...(s.o !== 'pushup' && { o: s.o }), ...(s.tik && { tik: 1 }) });
+  let kop = s.n > vorigRecord && vorigRecord ? 'Nieuw record' : 'Goed gedaan', tekst = `${woord(s.o, s.n)} ${modusTekst(s.m)}`;
   if (s.duel) {
-    const d = s.duel; D.duels.push({ id: nu.toString(36), t: nu, van: d.van, hun: d.n, mijn: s.n, m: d.m });
+    const d = s.duel; D.duels.push({ id: nu.toString(36), t: nu, van: d.van, hun: d.n, mijn: s.n, m: d.m, o: s.o });
     kop = s.n > d.n ? `Je wint van ${d.van}` : s.n < d.n ? `${d.van} wint` : `Gelijk met ${d.van}`; tekst += `, ${d.van} deed er ${d.n}`;
   }
-  bewaar(); U = { m: s.m, n: s.n, duel: s.duel }; if (s.duel) sluitDuel(); else toon();
-  $('uKop').textContent = kop; $('uAantal').textContent = 0; tel($('uAantal'), s.n); $('uTekst').textContent = tekst;
+  bewaar(); U = { m: s.m, n: s.n, o: s.o, duel: s.duel }; if (s.duel) sluitDuel(); else toon();
+  kijk1 = s.o; $('uAtleet').dataset.o = s.o; $('uKop').textContent = kop; $('uAantal').textContent = 0; tel($('uAantal'), s.n); $('uTekst').textContent = tekst;
   $('uDaag').textContent = s.duel ? 'Stuur je score terug' : 'Daag een vriend uit'; $('uDaag').hidden = false; $('deel').hidden = true;
   $('uitslag').hidden = false; $('uitslag').scrollTop = 0; piep(1320, .4); druk($('uAtleet'), 3);
   const feest = s.duel ? s.n > s.duel.n : s.n > vorigRecord; $('uitslag').classList.toggle('feest', feest); if (feest) snippers();
 }
 let U;
 $('uDaag').onclick = async () => {
-  const link = duelLink(U.m, U.n), wat = `${U.n} push-up${U.n === 1 ? '' : 's'} ${modusTekst(U.m)}`;
+  const link = duelLink(U.m, U.n, U.o), wat = `${U.n} ${woord(U.o, U.n)} ${modusTekst(U.m)}`;
   const tekst = U.duel ? `Jij deed er ${U.duel.n}, ik deed er ${wat}. Nog een keer?` : `Ik deed ${wat}. Doe jij er meer?`;
   if (navigator.share && !inClaude) { try { await navigator.share({ text: tekst, url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   $('deelTekst').value = tekst + '\n' + link; $('deel').hidden = false; $('uDaag').hidden = true; $('kopieer').textContent = 'Kopieer';
@@ -323,8 +426,8 @@ $('uDaag').onclick = async () => {
 $('kopieer').onclick = async () => { try { await navigator.clipboard.writeText($('deelTekst').value); $('kopieer').textContent = 'Gekopieerd'; } catch { $('deelTekst').select(); $('kopieer').textContent = 'Kopieer de tekst hierboven zelf'; } };
 $('uKlaar').onclick = () => { const u = $('uitslag'), k = () => { u.hidden = true; u.classList.remove('weg'); }; if (kaal) return k(); u.classList.add('weg'); setTimeout(k, 250); };
 $('uNog').onclick = () => { $('uitslag').hidden = true; begin(!!D.sets.at(-1)?.tik); };
-$('startCamera').onclick = () => D.uitleg ? begin(false) : uitleg(true);
-$('startTik').onclick = () => begin(true);
+$('startCamera').onclick = () => D.uitleg[D.oef] ? begin(false) : uitleg(true);
+$('startTik').onclick = zonder;
 $('stop').onclick = stop;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (S && S.fase !== 'laden') stop(); } else toon(); });
 
@@ -341,5 +444,6 @@ if (!inClaude && 'serviceWorker' in navigator && self === top) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !S && $('uitslag').hidden && !vel.open) location.reload(); });
 }
+navigator.storage?.persist?.().catch(() => {});
 zetBalk(); toon(); pakDuel();
 }
