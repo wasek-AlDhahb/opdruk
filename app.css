@@ -80,12 +80,12 @@ header b{font-size:28px;margin-right:auto}
 #duelWeg{width:44px;height:44px;display:grid;place-items:center;border-radius:99px}
 
 /* balk */
-#balk{position:fixed;inset:auto 0 0;z-index:3;height:var(--balk);padding:0 max(8px,calc(50vw - 230px)) max(10px,var(--onder));display:grid;grid-template-columns:repeat(4,1fr);background:#0b2032;border-top:1px solid #ffffff17}
-#balk button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12.5px;font-weight:600;color:#93aabb;transition:color .2s}
+#balk{position:fixed;inset:auto 0 0;z-index:3;height:var(--balk);padding:0 max(8px,calc(50vw - 230px)) max(10px,var(--onder));display:grid;grid-template-columns:repeat(5,1fr);background:#0b2032;border-top:1px solid #ffffff17}
+#balk button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:#93aabb;transition:color .2s}
 #balk button svg{transition:transform .35s var(--veer)}
 #balk button[aria-current]{color:var(--wit)}#balk button[aria-current] svg{transform:translateY(-1px) scale(1.08)}
 #balk button:active svg{transform:scale(.88)}
-#balk i{position:absolute;top:-1px;left:calc(max(8px,50vw - 230px) + (100% - 2*max(8px,50vw - 230px))/4*(var(--i,0) + .5) - 16px);width:32px;height:3px;border-radius:0 0 3px 3px;background:var(--limoen);transition:left .38s var(--glij)}
+#balk i{position:absolute;top:-1px;left:calc(max(8px,50vw - 230px) + (100% - 2*max(8px,50vw - 230px))/5*(var(--i,0) + .5) - 16px);width:32px;height:3px;border-radius:0 0 3px 3px;background:var(--limoen);transition:left .38s var(--glij)}
 #balk :focus-visible{outline-offset:-4px;border-radius:16px}
 
 /* voortgang en duels */
@@ -144,6 +144,17 @@ button.regel:active{background:#ffffff0f}
 .glazen button:disabled{opacity:.35}
 #waterDoel{margin-left:auto;align-self:center;flex:none;min-height:44px;padding:0 20px;border-radius:99px;background:#ffffff1f;font-weight:700}
 .regel em{font-style:normal;font-weight:800;font-size:18px}
+.wie{display:flex;align-items:center;gap:16px;margin-bottom:18px}.wie .titel{margin:0;overflow-wrap:anywhere}.wie p{color:var(--zacht);font-weight:600}
+.pop{flex:none;width:76px;height:76px;border-radius:99px;background:var(--limoen);color:var(--nacht);display:grid;place-items:center}.pop svg{width:42px;height:42px}
+#pSoort{margin-top:12px}
+#s-jij input[type=date]{appearance:none;-webkit-appearance:none;min-width:0;font:inherit;color:inherit;background:none;border:0;color-scheme:dark}
+#pGeboren::-webkit-date-and-time-value{text-align:right}
+.schat{display:grid;gap:18px}.schat>div{display:grid;grid-template-columns:1fr auto;align-items:end;gap:2px 12px}
+.schat span{font-weight:700}.schat b{font-size:44px;line-height:.85;font-weight:900;font-stretch:62%;font-variant-numeric:tabular-nums}
+.schat i{grid-column:1/-1;height:10px;border-radius:9px;background:#0718271f;overflow:hidden;margin-top:6px}.schat i::before{content:"";display:block;height:100%;width:var(--w);border-radius:9px;background:var(--nacht)}
+.schat small{grid-column:1/-1;font-size:14px;font-weight:600;color:#4c6475}
+#schat .klein{color:#4c6475;margin:14px 0 0}
+#dagDetail{margin-top:18px}#dagDetail h3::first-letter{text-transform:uppercase}.kaartkop b{flex:none}
 /* schuifbalk die naar elke 100 ml springt */
 .groot-getal{text-align:center;font-size:20px;font-weight:700;margin:10px 0 6px!important}
 .groot-getal b{display:block;margin-bottom:20px;font-size:112px;line-height:.86;font-weight:900;font-stretch:62%;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -163,8 +174,8 @@ button.regel:active{background:#ffffff0f}
 .maandkop button{width:44px;height:44px;display:grid;place-items:center}.maandkop button:disabled{opacity:.25}
 #kalender{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;justify-items:center;font-size:14px;font-variant-numeric:tabular-nums}
 #kalender span{color:var(--zacht);font-size:13px;padding-bottom:2px}
-#kalender i{font-style:normal;font-weight:600;width:min(100%,40px);aspect-ratio:1;display:grid;place-items:center;border-radius:99px;color:#a9bfce}
-#kalender .deels{background:#3a627d;color:#fff}#kalender .vol{background:var(--limoen);color:var(--nacht);font-weight:800}#kalender .nu{box-shadow:inset 0 0 0 2px #ffffffa6}
+#kalender :is(i,button){font-style:normal;font-weight:600;width:min(100%,40px);aspect-ratio:1;display:grid;place-items:center;border-radius:99px;color:#a9bfce}
+#kalender .deels{background:#3a627d;color:#fff}#kalender .vol{background:var(--limoen);color:var(--nacht);font-weight:800}#kalender [aria-pressed=true]{outline:3px solid var(--wit);outline-offset:2px}#kalender .nu{box-shadow:inset 0 0 0 2px #ffffffa6}
 .sleutel{display:flex;gap:18px;font-size:14px;color:var(--zacht);margin:14px 0 0}.sleutel span{display:flex;align-items:center;gap:7px}
 .sleutel i{width:12px;height:12px;border-radius:9px;background:#3a627d}.sleutel .vol{background:var(--limoen)}
 #sets+.rand{margin-top:14px}

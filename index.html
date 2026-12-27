@@ -57,17 +57,21 @@
       <div class="glazen"><button id="glas">+ 250 ml</button><button id="fles">+ 500 ml</button><button id="waterTerug" aria-label="Laatste water weghalen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5M4 12h10a5 5 0 0 1 0 10h-1" transform="translate(0 -2)"/></svg></button></div>
     </div>
 
-    <div class="kaart blok">
-      <div class="maandkop"><button id="maandTerug" aria-label="Vorige maand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><b id="maandNaam"></b><button id="maandVerder" aria-label="Volgende maand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
-      <div id="kalender"></div>
-      <p class="sleutel"><span><i class="deels"></i>getraind</span><span><i class="vol"></i>doel gehaald</span></p>
-    </div>
-
     <h3 id="recordKop">Records</h3>
     <div class="lijst" id="records"></div>
     <h3>Sets</h3>
     <div id="sets"></div>
     <button class="rand" id="zelf">Zelf een set invullen</button>
+  </section>
+
+  <section class="scherm" id="s-kalender" hidden>
+    <h2 class="titel">Kalender</h2>
+    <div class="kaart blok">
+      <div class="maandkop"><button id="maandTerug" aria-label="Vorige maand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><b id="maandNaam"></b><button id="maandVerder" aria-label="Volgende maand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+      <div id="kalender"></div>
+      <p class="sleutel"><span><i class="deels"></i>getraind</span><span><i class="vol"></i>doel gehaald</span></p>
+    </div>
+    <div id="dagDetail"></div>
   </section>
 
   <section class="scherm" id="s-duels" hidden>
@@ -80,10 +84,18 @@
   </section>
 
   <section class="scherm" id="s-jij" hidden>
-    <h2 class="titel">Jij</h2>
+    <div class="wie"><span class="pop" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 20c.8-3.800 3.700-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/></svg></span><div><h2 class="titel" id="pNaam">Profiel</h2><p id="pRegel"></p></div></div>
     <div class="lijst">
-      <label class="regel" for="naam"><span>Naam in duels</span><input id="naam" maxlength="20" autocomplete="nickname" placeholder="Vul in" enterkeyhint="done"></label>
+      <label class="regel" for="naam"><span>Naam</span><input id="naam" maxlength="20" autocomplete="nickname" placeholder="Vul in" enterkeyhint="done"></label>
+      <label class="regel" for="pGeboren"><span>Geboortedatum</span><input id="pGeboren" type="date" autocomplete="bday"></label>
+      <label class="regel" for="pGewicht"><span>Gewicht in kg</span><input id="pGewicht" inputmode="decimal" maxlength="5" placeholder="Vul in" enterkeyhint="done"></label>
+      <button class="regel" id="pKeer"><span>Trainen per week</span><em></em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
+    <div class="keuze drie" id="pSoort" role="group" aria-label="Man of vrouw"></div>
+    <h3>Wat zou je moeten kunnen</h3>
+    <div class="kaart wit" id="schat"></div>
+    <h3>Water</h3>
+    <div class="kaart blok"><div class="kaartkop"><b id="pWaterNu">0</b><span id="pWaterTekst"></span></div><div class="week laag" id="pWaterWeek"></div></div>
     <h3>Doel per dag</h3>
     <div class="lijst" id="doelen"></div>
     <h3>Geluid bij elke herhaling</h3>
@@ -99,12 +111,12 @@
       <button class="regel" id="importeer"><span>Zet een export terug</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 14v7h14v-7"/></svg></button>
     </div>
     <input type="file" id="bestand" accept=".csv,text/csv" hidden>
-    <p class="klein">Je sets en je water staan alleen op dit toestel. Maak af en toe een export, dan heb je een kopie en kun je alles in Power BI of Excel openen.</p>
+    <p class="klein">Je profiel, je sets en je water staan alleen op dit toestel. Maak af en toe een export, dan heb je een kopie en kun je alles in Power BI of Excel openen.</p>
     <p class="klein">De camera kijkt mee om te tellen; het beeld wordt niet opgeslagen of verstuurd. Alleen in een live duel kan de ander je zien en horen. Ook dat wordt niet opgenomen.</p>
   </section>
 </main>
 
-<nav id="balk" aria-label="Schermen"><i></i><button data-tab="vandaag"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Vandaag</span></button><button data-tab="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg><span>Dashboard</span></button><button data-tab="duels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4 4-4-4 4-4"/></svg><span>Duels</span></button><button data-tab="jij"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-3.8 3.700-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/></svg><span>Jij</span></button></nav>
+<nav id="balk" aria-label="Schermen"><i></i><button data-tab="vandaag"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Vandaag</span></button><button data-tab="dashboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg><span>Dashboard</span></button><button data-tab="kalender"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10.500h16M8.500 3.500v4M15.500 3.500v4"/></svg><span>Kalender</span></button><button data-tab="duels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4 4-4-4 4-4"/></svg><span>Duels</span></button><button data-tab="jij"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-3.8 3.700-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/></svg><span>Profiel</span></button></nav>
 
 <div id="live" hidden>
   <div class="tegel" id="anderVak"><div class="atleet" aria-hidden="true"></div><video id="ander" playsinline muted></video></div>

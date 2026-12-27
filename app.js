@@ -28,6 +28,7 @@ let D = { naam: '', geluid: 'piep', modus: 0, oef: 'pushup', sets: [], duels: []
 try { D = { ...D, ...JSON.parse(localStorage.getItem(SLEUTEL) || '{}') }; } catch {}
 D.doelen = { pushup: +D.doel || 30, squat: 30, pullup: 10, water: 2000, ...D.doelen }; delete D.doel;
 D.doelen.water = Math.max(500, Math.round(D.doelen.water / 100) * 100);
+D.profiel = { geboren: '', gewicht: null, soort: '', keer: null, ...D.profiel };
 if (!OEF[D.oef]) D.oef = 'pushup';
 if (typeof D.uitleg !== 'object' || !D.uitleg) D.uitleg = D.uitleg ? { pushup: 1 } : {};
 const oefVan = x => x.o || 'pushup';
@@ -39,7 +40,7 @@ const water = d => D.water.reduce((s, x) => s + (dag(x.t) === d ? x.ml : 0), 0);
 const record = (m, o = D.oef) => D.sets.reduce((s, x) => x.m === m && !x.hand && oefVan(x) === o ? Math.max(s, x.n) : s, 0);
 
 /* ---------- schermen, paneel, keuzebalk ---------- */
-const TABS = ['vandaag', 'dashboard', 'duels', 'jij'];
+const TABS = ['vandaag', 'dashboard', 'kalender', 'duels', 'jij'];
 let tab = 'vandaag';
 function naar(t) {
   if (t === tab) { $('s-' + t).scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -47,7 +48,7 @@ function naar(t) {
   for (const x of TABS) $('s-' + x).hidden = x !== t;
   $('s-' + t).style.setProperty('--van', i > van ? '28px' : '-28px'); $('s-' + t).scrollTop = 0;
   zetBalk(); toon();
-  if (t === 'dashboard') { const s = $('s-dashboard'); s.classList.add('vers'); setTimeout(() => s.classList.remove('vers'), 1000); }
+  if (t === 'dashboard' || t === 'jij') { const s = $('s-' + t); s.classList.add('vers'); setTimeout(() => s.classList.remove('vers'), 1000); }
 }
 function zetBalk() { $('balk').style.setProperty('--i', TABS.indexOf(tab)); for (const b of $('balk').querySelectorAll('button')) b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }
 $('balk').onclick = e => { const b = e.target.closest('button'); if (b) naar(b.dataset.tab); };
@@ -163,6 +164,8 @@ function toon() {
   $('stippen').setAttribute('aria-label', `Doel gehaald op ${week.filter(d => totaal(d, o) >= doel).length} van de laatste 7 dagen`);
   if ($('waterDoel2')) $('waterDoel2').querySelector('em').textContent = `${liter(D.doelen.water)} liter`;
   if (tab === 'dashboard') toonDashboard(week);
+  if (tab === 'kalender') toonKalender();
+  if (tab === 'jij') toonProfiel(week);
   if (tab === 'duels') {
     $('tussen').hidden = !D.duels.length;
     $('wGewonnen').textContent = D.duels.filter(d => d.mijn > d.hun).length; $('wVerloren').textContent = D.duels.filter(d => d.mijn < d.hun).length;
@@ -202,18 +205,78 @@ function toonDashboard(week) {
   balken($('waterWeek'), week, water, D.doelen.water, 76, liter);
   $('waterNu').textContent = liter(W); $('waterTekst').textContent = `van ${liter(D.doelen.water)} liter water vandaag`; $('waterTerug').disabled = !W;
 
-  const h = new Date(), m1 = new Date(h.getFullYear(), h.getMonth() + maand, 1), dagen = new Date(m1.getFullYear(), m1.getMonth() + 1, 0).getDate();
-  $('maandNaam').textContent = m1.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' }); $('maandVerder').disabled = maand >= 0;
-  let k = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map(x => `<span>${x}</span>`).join('') + '<i></i>'.repeat((m1.getDay() + 6) % 7);
-  for (let i = 1; i <= dagen; i++) { const d = new Date(m1.getFullYear(), m1.getMonth(), i).getTime(), vol = OEFS.some(o => totaal(d, o) >= D.doelen[o]), iets = totaal(d); k += `<i class="${vol ? 'vol' : iets ? 'deels' : ''}${d === nu ? ' nu' : ''}"${iets ? ` role="img" aria-label="${i}, ${vol ? 'doel gehaald' : 'getraind'}"` : ''}>${i}</i>`; }
-  $('kalender').innerHTML = k;
-
   $('recordKop').textContent = `Records ${OEF[kijk1].veel}`;
   $('records').innerHTML = MODI.map(([m]) => `<div class="regel"><span>${m ? (m === 120 ? '2 minuten' : m + ' seconden') : 'Vrij'}</span><b>${record(m, kijk1) || '–'}</b></div>`).join('');
   const s = [...D.sets].reverse();
   $('sets').innerHTML = s.length ? '<div class="lijst">' + (alles ? s : s.slice(0, 5)).map(x => `<div class="rij"><b>${+x.n}</b><span>${OEF[oefVan(x)].naam}<small>${wanneer(x.t)}, ${x.hand ? 'zelf ingevuld' : (x.m ? modusTekst(x.m) : 'vrij') + (x.tik ? ', zonder camera' : '')}</small></span><button data-wis="${esc(x.id)}" aria-label="Wis set van ${+x.n}"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7"/></svg></button></div>`).join('') + '</div>' + (s.length > 5 ? `<button class="meer" id="meer">${alles ? 'Toon minder' : `Toon alle ${s.length}`}</button>` : '')
     : '<div class="leegte"><b>Nog geen sets</b>Je eerste set komt hier te staan.</div>';
 }
+
+/* ---------- kalender ---------- */
+let gekozen = dagTerug(0);
+function toonKalender() {
+  const nu = dagTerug(0), h = new Date(), m1 = new Date(h.getFullYear(), h.getMonth() + maand, 1), dagen = new Date(m1.getFullYear(), m1.getMonth() + 1, 0).getDate();
+  $('maandNaam').textContent = m1.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' }); $('maandVerder').disabled = maand >= 0;
+  let k = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map(x => `<span>${x}</span>`).join('') + '<i></i>'.repeat((m1.getDay() + 6) % 7);
+  for (let i = 1; i <= dagen; i++) {
+    const d = new Date(m1.getFullYear(), m1.getMonth(), i).getTime(), vol = OEFS.some(o => totaal(d, o) >= D.doelen[o]), iets = totaal(d);
+    k += `<button data-dag="${d}" class="${vol ? 'vol' : iets ? 'deels' : ''}${d === nu ? ' nu' : ''}" aria-pressed="${d === gekozen}"${d > nu ? ' disabled' : ''} aria-label="${i}${vol ? ', doel gehaald' : iets ? ', getraind' : ''}">${i}</button>`;
+  }
+  $('kalender').innerHTML = k;
+  const W = water(gekozen), rijen = [...OEFS.map(o => [OEF[o].naam, totaal(gekozen, o), D.sets.filter(x => dag(x.t) === gekozen && oefVan(x) === o).length])].filter(x => x[1]);
+  $('dagDetail').innerHTML = `<h3>${new Date(gekozen).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })}</h3>` + (rijen.length || W ? '<div class="lijst">' + rijen.map(([naam, n, sets]) => `<div class="regel"><span>${naam}, ${sets} ${sets === 1 ? 'set' : 'sets'}</span><b>${getal(n)}</b></div>`).join('') + (W ? `<div class="regel"><span>Water in liter</span><b>${liter(W)}</b></div>` : '') + '</div>' : '<div class="leegte">Niets bijgehouden op deze dag.</div>');
+}
+$('kalender').onclick = e => { const d = e.target.closest('button')?.dataset.dag; if (d) { gekozen = +d; toon(); } };
+
+/* ---------- profiel ---------- */
+/* Wat 'goed' is per set, voor 20-29, 30-39, 40-49, 50-59 en 60+. Bronnen in LEESMIJ.md. Push-ups voor vrouwen zijn vanaf de knieen gemeten. */
+const NORM = {
+  pushup: { m: [[22, 28], [17, 21], [13, 16], [10, 12], [8, 10]], v: [[15, 20], [13, 19], [11, 14], [7, 10], [5, 11]] },
+  squat: { m: [[30, 34], [27, 31], [24, 28], [22, 26], [19, 23]], v: [[25, 29], [22, 26], [19, 23], [17, 21], [14, 18]] },
+  pullup: { m: [[9, 14], [8, 12], [6, 10], [5, 8], [2, 5]], v: [[3, 5], [3, 4], [2, 3], [1, 2], [0, 1]] }
+};
+/* Eigen vuistregels, geen gemeten normen: hoeveel gewicht en trainingsdagen meetellen. */
+const GEWICHTMEE = { pushup: .35, squat: .2, pullup: .9 }, KEER = [.6, .75, .9, 1, 1.1, 1.2, 1.2, 1.2], JONG = { pushup: .6, squat: .85, pullup: .6 };
+function schat(o, l) {
+  const P = D.profiel, i = Math.max(0, Math.min(4, Math.floor(l / 10) - 2)), jong = l < 18;
+  const een = g => { const f = (jong ? JONG[o] : 1) * KEER[P.keer ?? 3] * (P.gewicht ? Math.max(.5, Math.min(1.25, ((jong ? { m: 58, v: 54 } : { m: 80, v: 68 })[g] / P.gewicht) ** GEWICHTMEE[o])) : 1); return NORM[o][g][i].map(x => Math.round(x * f)); };
+  return P.soort ? een(P.soort) : [een('v')[0], een('m')[1]];
+}
+function toonSchatting(l) {
+  const uit = $('schat');
+  if (l === null || l < 13) { uit.innerHTML = l === null ? 'Vul je geboortedatum in, dan zie je hier hoeveel herhalingen bij je passen.' : 'Onder de 13 jaar geven we geen inschatting. Train wat goed voelt.'; return; }
+  uit.innerHTML = '<div class="schat">' + OEFS.map(o => {
+    const [a, b] = schat(o, l), beste = D.sets.reduce((m, x) => oefVan(x) === o && !x.hand ? Math.max(m, x.n) : m, 0), knie = o === 'pushup' && D.profiel.soort === 'v';
+    return `<div><span>${OEF[o].naam}${knie ? ' vanaf je knieën' : ''}</span><b>${a === b ? a : `${a}–${b}`}</b><i style="--w:${Math.min(100, a ? beste / a * 100 : beste ? 100 : 0)}%"></i><small>${!beste ? 'Nog geen set met de camera' : beste > b ? `Je beste set is ${beste}, beter dan goed` : beste >= a ? `Je beste set is ${beste}, precies goed` : `Je beste set is ${beste}, nog ${a - beste} erbij`}</small></div>`;
+  }).join('') + `</div><p class="klein">Zoveel per set is een goede score voor jouw leeftijd${D.profiel.gewicht ? ', gewicht' : ''}${D.profiel.keer !== null ? ' en trainingsdagen' : ''}. Het is een ruwe schatting. Stop bij pijn.</p>`;
+}
+const SOORT = [['m', 'Man'], ['v', 'Vrouw'], ['', 'Anders']];
+function leeftijd(iso) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || ''); if (!m) return null;
+  const h = new Date(); let l = h.getFullYear() - m[1]; if (h.getMonth() + 1 < +m[2] || (h.getMonth() + 1 === +m[2] && h.getDate() < +m[3])) l--;
+  return l >= 0 && l < 120 ? l : null;
+}
+function toonProfiel(week) {
+  const P = D.profiel, l = leeftijd(P.geboren);
+  $('pNaam').textContent = D.naam || 'Profiel';
+  $('pRegel').textContent = [l !== null && `${l} jaar`, P.gewicht && `${String(P.gewicht).replace('.', ',')} kg`].filter(Boolean).join(', ') || 'Vul je gegevens in';
+  $('pKeer').querySelector('em').textContent = P.keer === null ? 'Kies' : `${P.keer} keer`;
+  keuze($('pSoort'), SOORT, P.soort, x => { P.soort = x; bewaar(); toon(); });
+  balken($('pWaterWeek'), week, water, D.doelen.water, 76, liter);
+  const W = water(dagTerug(0)); $('pWaterNu').textContent = liter(W); $('pWaterTekst').textContent = `van ${liter(D.doelen.water)} liter vandaag`;
+  toonSchatting(l);
+}
+$('pGeboren').max = new Date().toLocaleDateString('sv'); $('pGeboren').min = '1920-01-01';
+$('pGeboren').value = D.profiel.geboren; $('pGewicht').value = D.profiel.gewicht ? String(D.profiel.gewicht).replace('.', ',') : '';
+$('pGeboren').onchange = () => { D.profiel.geboren = leeftijd($('pGeboren').value) === null ? '' : $('pGeboren').value; bewaar(); toon(); };
+$('pGewicht').oninput = () => { const g = Math.round(parseFloat($('pGewicht').value.replace(',', '.')) * 10) / 10; D.profiel.gewicht = g >= 25 && g <= 300 ? g : null; bewaar(); toon(); };
+$('pGewicht').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('pKeer').onclick = () => {
+  let n = D.profiel.keer ?? 3;
+  open(`<h2>Trainen per week</h2><div class="invul"><button id="velMin" aria-label="Minder">${PM[0]}</button><input id="velN" readonly tabindex="-1" aria-label="Keer per week"><button id="velPlus" aria-label="Meer">${PM[1]}</button></div><button class="groot" id="velBewaar">Bewaar</button>`,
+    { velMin: () => zet(-1), velPlus: () => zet(1), velBewaar: () => { D.profiel.keer = n; bewaar(); dicht(); toon(); } });
+  const zet = d => { n = Math.max(0, Math.min(7, n + d)); $('velN').value = n; }; zet(0);
+};
 $('ringen').onclick = e => { const o = e.target.closest('button')?.dataset.o; if (!o) return; if (OEF[o]) { kijk1 = o; toon(); } (o === 'water' ? $('waterNu') : $('weekKaart')).scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 const drink = ml => { D.water.push({ t: Date.now(), ml }); bewaar(); toon(); };
 $('glas').onclick = () => drink(250); $('fles').onclick = () => drink(500);

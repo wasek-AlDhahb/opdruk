@@ -10,3 +10,9 @@ Teller voor push-ups, squats en pull-ups als webapp, met dashboard. Geen bouwsta
 
 Duels zitten volledig in de link (`#duel-seconden-aantal-naam`). Een score is dus op eerlijkheid gebaseerd.
 Lokaal proberen: `python3 -m http.server` en open http://localhost:8000
+
+## Inschatting in het profiel
+- Push-ups: categorie Good van CSEP-PATH (vrouwen vanaf de knieen).
+- Pull-ups: tabel van gymless.org/pull-up-test, 60+ van BoxRox; vrouwen 60+ is een eigen schatting.
+- Squats: alleen de uitersten (20-29 en 60+) van topendsports.com zijn gebruikt, ertussen en voor vrouwen is geschat.
+- 13 tot 17 jaar, gewicht en trainingsdagen: eigen vuistregels, geen gemeten normen.
