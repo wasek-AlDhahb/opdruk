@@ -204,6 +204,33 @@ dialog .keuze{--n:3;background:#0718271a}dialog .keuze::before{background:var(--
 #diepte{position:absolute;right:16px;top:24%;height:42%;width:16px;border-radius:99px;background:#ffffff59;overflow:hidden}
 #diepte i{position:absolute;inset:0 0 auto;height:0;border-radius:99px;background:var(--limoen)}
 
+/* live duel */
+#lobby{position:fixed;inset:0;z-index:4;overflow:hidden auto;background:radial-gradient(ellipse 100% 30% at 50% 41%,#1d4a68,#071827);animation:op .42s var(--glij)}
+.lobbyIn{min-height:100%;max-width:500px;margin:auto;display:flex;flex-direction:column;text-align:center;padding:calc(26px + var(--boven)) var(--rand) calc(18px + var(--onder))}
+#lobby h2{font-size:44px;line-height:1}#lRegels{font-weight:600;color:#c3d3de;margin-top:4px}
+.baan{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:auto 0;padding:14px 0}
+.baan>div{display:grid;justify-items:center;align-content:end;min-width:0;transition:opacity .3s}
+.baan .atleet{width:100%}.baan .atleet:is([data-o=squat],[data-o=pullup]){width:min(88%,25vh)}
+#lJij .atleet{transform:scaleX(-1)}#lJij.leeg .atleet{opacity:.22;filter:grayscale(1)}
+.baan b{font-size:29px;line-height:1.1;font-weight:900;font-stretch:62%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:8px}
+.baan span{font-size:15px;color:#c3d3de;font-weight:600}.baan .klaar span{color:var(--limoen)}
+.baan i{width:72px;height:6px;border-radius:9px;background:#ffffff24;margin-top:10px;overflow:hidden}
+.baan i::before{content:"";display:block;height:100%;border-radius:9px;background:var(--limoen);transform:scaleX(var(--v,0));transition:transform .12s}
+#lKies .keuze{--n:3}#lKies .keuze+.keuze{margin-bottom:0}
+#lMeld{font-weight:600;margin:16px 0;min-height:1.45em}
+#lNodig:disabled{opacity:.45}
+.lobbyVoet{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:10px}.lobbyVoet .rand{margin:0;min-height:58px}
+.lobbyVoet .mic[hidden]+.rand{grid-column:1/-1}
+.mic{width:58px;height:58px;border-radius:99px;background:#ffffff1f;display:grid;place-items:center}
+.mic .streep{display:none}.mic.uit{background:var(--wit);color:var(--nacht)}.mic.uit .streep{display:inline}
+#live .mic{display:none;position:absolute;left:var(--rand);bottom:calc(26px + var(--onder));background:var(--nacht)}
+#live.samen .mic:not([hidden]){display:grid}#live.samen .mic.uit{background:var(--wit)}#live.samen .mic:not([hidden])+#stop{left:calc(var(--rand) + 70px)}
+#live.samen #tegen:not(:empty){margin:0;display:grid;justify-items:end;border-radius:26px;max-width:58vw;overflow-wrap:anywhere;text-align:right}
+#tegen b{font-size:58px;line-height:.9;font-weight:900;font-stretch:62%}#tegen b:empty{display:none}
+.veld{display:block;margin-bottom:16px;font-weight:700}.veld input{display:block;width:100%;height:54px;margin-top:6px;border-radius:18px;background:#0718271a;color:var(--nacht);padding:0 18px;font-weight:600}
+#s-duels .rand{margin-top:22px}#s-duels .klein{margin:8px 4px 0}
+#liveDeel textarea{display:block;width:100%;resize:none;background:#fff;color:var(--nacht);border-radius:20px;padding:14px 18px;margin-bottom:10px}
+
 #uitslag{position:fixed;inset:0;z-index:6;background:radial-gradient(ellipse 90% 34% at 50% 56%,#1d4a68,#071827);overflow:auto;animation:op .42s var(--glij)}
 #uitslag.weg{animation:neer .26s ease-in forwards}
 #uitslag.feest{background:var(--limoen);color:var(--nacht)}

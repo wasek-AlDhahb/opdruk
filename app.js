@@ -1,5 +1,4 @@
 'use strict';
-{
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 /* Link voor duels als de app binnen claude.ai draait; op eigen hosting geldt het eigen adres. */
@@ -267,13 +266,13 @@ function uitleg(start) {
     <button class="groot" id="velStart">${start ? 'Start' : 'Begrepen'}</button><p class="klein">Er wordt geen video opgeslagen of verstuurd.</p>`,
     { velStart: () => { D.uitleg[D.oef] = 1; bewaar(); dicht(start); if (start) begin(false); } });
 }
-const fout = tekst => open(`<h2>De camera start niet</h2><p>${tekst}</p><button class="groot" id="velWeer">Probeer opnieuw</button><button class="stil" id="velTik">${D.oef === 'pushup' ? 'Zonder camera' : 'Zelf invullen'}</button>`,
-  { velWeer: () => { dicht(true); begin(false); }, velTik: () => { dicht(true); zonder(); } });
+const fout = tekst => open(`<h2>De camera start niet</h2><p>${tekst}</p><button class="groot" id="velWeer">Probeer opnieuw</button><button class="stil" id="velTik">${Live.k ? 'Terug' : D.oef === 'pushup' ? 'Zonder camera' : 'Zelf invullen'}</button>`,
+  { velWeer: () => { dicht(true); begin(false); }, velTik: () => { dicht(true); if (!Live.k) zonder(); } });
 const zonder = () => D.oef === 'pushup' ? begin(true) : invullen(D.oef);
 $('hulp').onclick = $('hulp2').onclick = () => uitleg(false);
 $('nieuwDuel').onclick = () => {
   let m = D.modus || 30, o = D.oef;
-  open(`<h2>Daag iemand uit</h2><p>Doe eerst zelf een set. Daarna stuur je je score als link.</p><div class="keuze" id="velOef" role="group" aria-label="Oefening"></div><div class="keuze" id="velModi" role="group" aria-label="Hoe lang"></div><button class="groot" id="velGa">Start je set</button><button class="stil" id="velTik">Zonder camera</button>`,
+  open(`<h2>Duel met een link</h2><p>Doe eerst zelf een set. Daarna stuur je je score als link.</p><div class="keuze" id="velOef" role="group" aria-label="Oefening"></div><div class="keuze" id="velModi" role="group" aria-label="Hoe lang"></div><button class="groot" id="velGa">Start je set</button><button class="stil" id="velTik">Zonder camera</button>`,
     { velGa: () => ga(false), velTik: () => ga(true) });
   const zet = () => keuze($('velModi'), MODI.slice(1), m, x => { m = x; zet(); }); zet();
   const zetO = () => { keuze($('velOef'), oefKeuze, o, x => { o = x; zetO(); }); $('velTik').hidden = o !== 'pushup'; }; zetO();
@@ -323,11 +322,12 @@ const hint = t => { if ($('hint').textContent !== t) $('hint').textContent = t; 
 const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 async function begin(tik) {
   wekGeluid();
-  const o = duel ? duel.o : D.oef;
-  const s = S = { tik, o, m: duel ? duel.m : D.modus, duel, n: 0, fase: 'laden', teller: new Opdruk.Teller(o), t0: 0, stroom: null, slot: null };
-  $('live').hidden = false; $('live').classList.toggle('tik', tik);
+  const live = Live.k, d = live ? null : duel, o = live ? live.oef : d ? d.o : D.oef;
+  const s = S = { tik, o, live, m: live ? live.m : d ? d.m : D.modus, duel: d, n: 0, fase: 'laden', teller: new Opdruk.Teller(o), t0: 0, stroom: null, slot: null };
+  $('live').hidden = false; $('live').classList.toggle('tik', tik); $('live').classList.toggle('samen', !!live);
   $('teller').textContent = ''; $('klok').textContent = s.m ? mmss(s.m) : ''; $('stop').textContent = 'Stop';
   $('tegen').textContent = s.duel ? `${s.duel.van}: ${s.duel.n}` : '';
+  if (live) Live.klaar();
   navigator.wakeLock?.request('screen').then(l => { if (S === s) s.slot = l; else l.release(); }).catch(() => {});
   if (tik) { s.fase = 'klaar'; $('teller').textContent = '0'; hint('Leg je telefoon onder je gezicht. Tik bij elke push-up met je neus op het scherm.'); return; }
   hint('Camera starten');
@@ -342,14 +342,14 @@ async function begin(tik) {
     s.fase = 'zoek'; kijk(s);
   } catch (e) {
     if (S !== s) return;
-    ruimOp(); fout(e.name === 'NotFoundError' ? 'Er is geen camera gevonden. Zonder camera tel je door met je neus op het scherm te tikken.'
+    ruimOp(); if (live) Live.mislukt(); fout(e.name === 'NotFoundError' ? 'Er is geen camera gevonden. Zonder camera tel je door met je neus op het scherm te tikken.'
       : e.name === 'NotAllowedError' ? (inClaude ? 'De camera is hier niet beschikbaar. In de Claude-app werkt hij niet: open deze pagina in Safari of Chrome. Gaf je net toestemming, tik dan nog eens op Start. Zonder camera kan overal.' : 'De camera is geblokkeerd. Sta hem toe in de instellingen van je browser.')
       : e.name === 'NotReadableError' ? 'Een andere app gebruikt de camera. Sluit die en probeer het opnieuw.'
       : 'De teller kon niet laden. Controleer je internet en probeer het opnieuw.');
   }
 }
 function teltMee(s, t) {
-  s.n++; $('teller').textContent = s.n; geluidRep(s.n); if (s.tik) druk($('tikAtleet'));
+  s.n++; if (s.live) Live.rep(s.n); $('teller').textContent = s.n; geluidRep(s.n); if (s.tik) druk($('tikAtleet'));
   const T = $('teller'); T.classList.remove('plop'); void T.offsetWidth; T.classList.add('plop');
   if (s.duel && s.n === s.duel.n + 1) hint(`Je bent voorbij ${s.duel.van}`), s.hintTot = t + 2000;
 }
@@ -367,13 +367,13 @@ function kijk(s) {
   tekenLijnen(v, l, u.klaar, s.o); const I = Opdruk.OEF[s.o], rust = OEF[s.o].rust;
   $('diepte').firstElementChild.style.height = u.hoek ? Math.max(0, Math.min(100, (rust - u.hoek) / (rust - I.laag) * 100)) + '%' : '0';
   if (s.fase === 'zoek') {
-    if (u.klaar) { if (s.m) { s.fase = 'aftel'; s.af = nu; s.cijfer = 4; } else { s.fase = 'loopt'; s.t0 = nu; $('teller').textContent = '0'; hint('Ga'); piep(1320, .3); } }
+    if (u.klaar) { if (s.live) { s.fase = 'wacht'; Live.inPositie(); } else if (s.m) { s.fase = 'aftel'; s.af = nu; s.cijfer = 4; } else { s.fase = 'loopt'; s.t0 = nu; $('teller').textContent = '0'; hint('Ga'); piep(1320, .3); } }
     else hint(OEF[s.o][u.reden === 'zoek' ? 'zoek' : 'staat']);
   } else if (s.fase === 'aftel') {
-    if (!u.klaar) { s.fase = 'zoek'; $('teller').textContent = ''; return; }
-    const c = 3 - Math.floor((nu - s.af) / 1000);
+    if (!u.klaar && !s.live) { s.fase = 'zoek'; $('teller').textContent = ''; return; }
+    const c = (s.live ? 5 : 3) - Math.floor((nu - s.af) / 1000);
     if (c <= 0) { s.fase = 'loopt'; s.t0 = nu; $('teller').textContent = '0'; hint('Ga'); piep(1320, .3); }
-    else if (c !== s.cijfer) { s.cijfer = c; $('teller').textContent = c; hint('Hou vast'); piep(660); }
+    else if (c !== s.cijfer) { s.cijfer = c; $('teller').textContent = c; hint(s.live && !u.klaar ? 'Ga in houding' : 'Hou vast'); piep(660); }
     return;
   }
   if (s.fase !== 'loopt') return;
@@ -400,31 +400,35 @@ function ruimOp() {
   clearInterval(s.iv); s.stroom?.getTracks().forEach(t => t.stop()); $('beeld').srcObject = null; s.slot?.release?.().catch?.(() => {});
   $('live').hidden = true;
 }
+function noteer(s) { const t = Date.now(); D.sets.push({ id: t.toString(36), t, n: s.n, m: s.m, ...(s.o !== 'pushup' && { o: s.o }), ...(s.tik && { tik: 1 }) }); bewaar(); }
+function noteerDuel(d, mijn) { const t = Date.now(); D.duels.push({ id: t.toString(36), t, van: d.van, hun: d.n, mijn, m: d.m, o: d.o }); bewaar(); }
 function stop() {
-  const s = S; if (!s) return; ruimOp();
-  if (!s.n) return toon();
-  const vorigRecord = record(s.m, s.o), nu = Date.now();
-  D.sets.push({ id: nu.toString(36), t: nu, n: s.n, m: s.m, ...(s.o !== 'pushup' && { o: s.o }), ...(s.tik && { tik: 1 }) });
-  let kop = s.n > vorigRecord && vorigRecord ? 'Nieuw record' : 'Goed gedaan', tekst = `${woord(s.o, s.n)} ${modusTekst(s.m)}`;
-  if (s.duel) {
-    const d = s.duel; D.duels.push({ id: nu.toString(36), t: nu, van: d.van, hun: d.n, mijn: s.n, m: d.m, o: s.o });
-    kop = s.n > d.n ? `Je wint van ${d.van}` : s.n < d.n ? `${d.van} wint` : `Gelijk met ${d.van}`; tekst += `, ${d.van} deed er ${d.n}`;
-  }
-  bewaar(); U = { m: s.m, n: s.n, o: s.o, duel: s.duel }; if (s.duel) sluitDuel(); else toon();
-  kijk1 = s.o; $('uAtleet').dataset.o = s.o; $('uKop').textContent = kop; $('uAantal').textContent = 0; tel($('uAantal'), s.n); $('uTekst').textContent = tekst;
-  $('uDaag').textContent = s.duel ? 'Stuur je score terug' : 'Daag een vriend uit'; $('uDaag').hidden = false; $('deel').hidden = true;
+  const s = S; if (!s) return; if (s.live) return Live.gestopt(s);
+  ruimOp(); if (!s.n) return toon();
+  const vorig = record(s.m, s.o); noteer(s); if (s.duel) noteerDuel(s.duel, s.n);
+  if (s.duel) sluitDuel(); else toon();
+  uitslag(s, vorig);
+}
+function uitslag({ m, n, o, duel: d }, vorig, live) {
+  U = { m, n, o, duel: d, live }; kijk1 = o; toon();
+  let tekst = `${woord(o, n)} ${modusTekst(m)}`; if (d) tekst += `, ${d.van} deed er ${d.n}`;
+  $('uKop').textContent = d ? n > d.n ? `Je wint van ${d.van}` : n < d.n ? `${d.van} wint` : `Gelijk met ${d.van}` : n > vorig && vorig ? 'Nieuw record' : 'Goed gedaan';
+  $('uAtleet').dataset.o = o; $('uAantal').textContent = 0; tel($('uAantal'), n); $('uTekst').textContent = tekst;
+  $('uDaag').textContent = live ? 'Nog een ronde' : d ? 'Stuur je score terug' : 'Daag een vriend uit'; $('uDaag').hidden = false; $('deel').hidden = true; $('uNog').hidden = !!live; $('uKlaar').textContent = live ? 'Ophangen' : 'Klaar';
   $('uitslag').hidden = false; $('uitslag').scrollTop = 0; piep(1320, .4); druk($('uAtleet'), 3);
-  const feest = s.duel ? s.n > s.duel.n : s.n > vorigRecord; $('uitslag').classList.toggle('feest', feest); if (feest) snippers();
+  const feest = d ? n > d.n : n > vorig; $('uitslag').classList.toggle('feest', feest); if (feest) snippers();
 }
 let U;
+const uDicht = () => { const u = $('uitslag'), k = () => { u.hidden = true; u.classList.remove('weg'); }; if (kaal) return k(); u.classList.add('weg'); setTimeout(k, 250); };
 $('uDaag').onclick = async () => {
+  if (U.live) return uDicht();
   const link = duelLink(U.m, U.n, U.o), wat = `${U.n} ${woord(U.o, U.n)} ${modusTekst(U.m)}`;
   const tekst = U.duel ? `Jij deed er ${U.duel.n}, ik deed er ${wat}. Nog een keer?` : `Ik deed ${wat}. Doe jij er meer?`;
   if (navigator.share && !inClaude) { try { await navigator.share({ text: tekst, url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   $('deelTekst').value = tekst + '\n' + link; $('deel').hidden = false; $('uDaag').hidden = true; $('kopieer').textContent = 'Kopieer';
 };
 $('kopieer').onclick = async () => { try { await navigator.clipboard.writeText($('deelTekst').value); $('kopieer').textContent = 'Gekopieerd'; } catch { $('deelTekst').select(); $('kopieer').textContent = 'Kopieer de tekst hierboven zelf'; } };
-$('uKlaar').onclick = () => { const u = $('uitslag'), k = () => { u.hidden = true; u.classList.remove('weg'); }; if (kaal) return k(); u.classList.add('weg'); setTimeout(k, 250); };
+$('uKlaar').onclick = () => { if (U.live) Live.ophangen(); uDicht(); };
 $('uNog').onclick = () => { $('uitslag').hidden = true; begin(!!D.sets.at(-1)?.tik); };
 $('startCamera').onclick = () => D.uitleg[D.oef] ? begin(false) : uitleg(true);
 $('startTik').onclick = zonder;
@@ -442,8 +446,7 @@ $('installeer').onclick = () => {
 if (!inClaude && 'serviceWorker' in navigator && self === top) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !S && $('uitslag').hidden && !vel.open) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !S && !Live.k && $('uitslag').hidden && !vel.open) location.reload(); });
 }
 navigator.storage?.persist?.().catch(() => {});
 zetBalk(); toon(); pakDuel();
-}
