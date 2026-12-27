@@ -2,6 +2,7 @@
 
 Teller voor push-ups, squats en pull-ups als webapp, met dashboard. Geen bouwstap, geen server: zet deze map op elke statische hosting met https (camera werkt alleen via https).
 
+- `denker.js` rekent de lichaamspunten uit op een aparte draad (niet op iPhone)
 - `teller.js` telt; drempels staan bovenin bij `OEF`
 - `app.js` schermen, camera, duels, dashboard, water, export naar CSV, opslag (localStorage)
 - `live.js` live duel met beeld en spraak: WebRTC via PeerJS, met de openbare PeerJS-server om de verbinding te leggen

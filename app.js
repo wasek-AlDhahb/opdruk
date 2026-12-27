@@ -11,7 +11,7 @@ const modusTekst = m => m ? `in ${m === 120 ? '2 minuten' : m + ' seconden'}` : 
 const OEF = {
   pushup: { een: 'push-up', veel: 'push-ups', naam: 'Push-ups', deel: 'armen', rust: 165,
     zoek: 'Ik zie je armen nog niet. Schuif je telefoon iets naar achteren.', staat: 'Ga in push-uphouding, dan begint het', ondiep: 'Dieper zakken, die telt niet',
-    stappen: ['Zet hem rechtop op de grond, met het scherm naar je toe.', 'Ga 1 tot 2 meter ervoor in push-uphouding.', 'Zorg dat je gezicht, schouders en handen in beeld zijn.'] },
+    stappen: ['Zet hem rechtop op de grond, met het scherm naar je toe.', 'Ga 1 tot 2 meter ervandaan in push-uphouding. Van voren of van opzij, allebei kan.', 'Zorg dat je hoofd, schouders en handen in beeld zijn.'] },
   squat: { een: 'squat', veel: 'squats', naam: 'Squats', deel: 'benen', rust: 166,
     zoek: 'Ik zie je benen nog niet. Ga verder naar achteren staan.', staat: 'Ga rechtop staan, dan begint het', ondiep: 'Dieper zakken, die telt niet',
     stappen: ['Zet hem rechtop op de grond, met het scherm naar je toe.', 'Ga 2 tot 3 meter ervoor staan.', 'Zorg dat je hele lichaam in beeld is, ook je voeten.'] },
@@ -399,7 +399,8 @@ function geluidRep(n) {
 }
 
 /* ---------- model laden, met echte voortgang ---------- */
-let model;
+let model;                                       // {kijk(video, ts) -> uitslag of belofte}
+const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const DELEN = [['lib/vision_wasm_internal.wasm', 14665716], ['lib/pose_landmarker_lite.task', 5777746]];
 async function laadModel(meld) {
   if (model) return model;
@@ -411,12 +412,22 @@ async function laadModel(meld) {
     for (;;) { const { done, value } = await rd.read(); if (done) return st; st.push(value); got[i] += value.length; meld(Math.min(99, Math.round((got[0] + got[1]) / alle * 100))); }
   };
   const [{ PoseLandmarker }, wasm, taak] = await Promise.all([import('./lib/vision.mjs'), haal(DELEN[0], 0), haal(DELEN[1], 1)]);
+  const opties = { runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: .3, minPosePresenceConfidence: .3, minTrackingConfidence: .3 };   // soepel: ook van verder weg of bij weinig licht
+  const taakBuf = await new Blob(taak).arrayBuffer();
+  if (!iOS) try { return model = await opDraad(new Blob(wasm, { type: 'application/wasm' }), taakBuf, opties); } catch {}   // lukt dat niet, dan gewoon hier
   let pad = DELEN[0][0];
   try { const u = URL.createObjectURL(new Blob(wasm, { type: 'application/wasm' })); if ((await fetch(u)).ok) pad = u; } catch {}
-  model = await PoseLandmarker.createFromOptions({ wasmLoaderPath: 'lib/vision_wasm_internal.js', wasmBinaryPath: pad },
-    { baseOptions: { modelAssetBuffer: new Uint8Array(await new Blob(taak).arrayBuffer()), delegate: 'CPU' }, runningMode: 'VIDEO', numPoses: 1,
-      minPoseDetectionConfidence: .3, minPosePresenceConfidence: .3, minTrackingConfidence: .3 });   // soepel: ook van verder weg of bij weinig licht
-  return model;
+  const pl = await PoseLandmarker.createFromOptions({ wasmLoaderPath: 'lib/vision_wasm_internal.js', wasmBinaryPath: pad },
+    { baseOptions: { modelAssetBuffer: new Uint8Array(taakBuf), delegate: 'CPU' }, ...opties });
+  return model = { kijk: (v, ts) => pl.detectForVideo(v, ts) };
+}
+async function opDraad(wasm, taak, opties) {
+  if (!window.Worker || !window.createImageBitmap) throw 0;
+  const w = new Worker('denker.js'); let klaar;
+  const antwoord = tijd => new Promise((ja, nee) => { klaar = ja; w.onerror = nee; if (tijd) setTimeout(nee, tijd); });
+  w.onmessage = e => klaar(e.data);
+  try { const a = antwoord(20000); w.postMessage({ wasm, taak, opties, lader: new URL('lib/vision_wasm_internal.js', location.href).href }); if (!(await a).klaar) throw 0; } catch (e) { w.terminate(); throw e; }
+  return { draad: true, kijk: async (v, ts) => { const beeld = await createImageBitmap(v), a = antwoord(); w.postMessage({ beeld, ts }, [beeld]); return (await a).uit; } };
 }
 
 /* ---------- een set ---------- */
@@ -463,10 +474,15 @@ function kijk(s) {
   requestAnimationFrame(() => kijk(s));
   const v = $('beeld'), nu = performance.now();
   if (s.fase === 'loopt' && s.m) { const over = Math.ceil(s.m - (nu - s.t0) / 1000); klokTik(s, over); if (over <= 0) return stop(); }
-  if (v.readyState < 2 || v.currentTime === s.vt || nu - (s.vorig || 0) < 45) return;
+  if (v.readyState < 2 || v.currentTime === s.vt || nu - (s.vorig || 0) < 45 || s.bezig) return;
   s.vt = v.currentTime; s.vorig = nu;
   const ts = laatsteTs = Math.max(laatsteTs + 1, Math.round(nu));
-  let r; try { r = model.detectForVideo(v, ts); } catch { return; }
+  let r; try { r = model.kijk(v, ts); } catch { return; }
+  if (!r?.then) return r && verwerk(s, r, nu);
+  s.bezig = true; r.then(x => { s.bezig = false; if (S === s && x) verwerk(s, x, nu); }, () => { s.bezig = false; });
+}
+function verwerk(s, r, nu) {
+  const v = $('beeld');
   const l = r.landmarks[0], m = Opdruk.meet(l, r.worldLandmarks[0], v.videoWidth / v.videoHeight, s.o), u = s.teller.voeg(m, nu);
   tekenLijnen(v, l, u.klaar, s.o); const I = Opdruk.OEF[s.o], rust = OEF[s.o].rust;
   $('diepte').firstElementChild.style.height = u.hoek ? Math.max(0, Math.min(100, (rust - u.hoek) / (rust - I.laag) * 100)) + '%' : '0';
@@ -513,26 +529,26 @@ function stop() {
   if (s.duel) sluitDuel(); else toon();
   uitslag(s, vorig);
 }
-function uitslag({ m, n, o, duel: d }, vorig, live) {
-  U = { m, n, o, duel: d, live }; kijk1 = o; toon();
+const kopVan = (n, d, vorig) => d ? n > d.n ? `Je wint van ${d.van}` : n < d.n ? `${d.van} wint` : `Gelijk met ${d.van}` : n > vorig && vorig ? 'Nieuw record' : 'Goed gedaan';
+function uitslag({ m, n, o, duel: d }, vorig) {
+  U = { m, n, o, duel: d }; kijk1 = o; toon();
   let tekst = `${woord(o, n)} ${modusTekst(m)}`; if (d) tekst += `, ${d.van} deed er ${d.n}`;
-  $('uKop').textContent = d ? n > d.n ? `Je wint van ${d.van}` : n < d.n ? `${d.van} wint` : `Gelijk met ${d.van}` : n > vorig && vorig ? 'Nieuw record' : 'Goed gedaan';
+  $('uKop').textContent = kopVan(n, d, vorig);
   $('uAtleet').dataset.o = o; $('uAantal').textContent = 0; tel($('uAantal'), n); $('uTekst').textContent = tekst;
-  $('uDaag').textContent = live ? 'Rematch' : d ? 'Stuur je score terug' : 'Daag een vriend uit'; $('uDaag').hidden = false; $('deel').hidden = true; $('uNog').hidden = !!live; $('uKlaar').textContent = live ? 'Ophangen' : 'Klaar';
+  $('uDaag').textContent = d ? 'Stuur je score terug' : 'Daag een vriend uit'; $('uDaag').hidden = false; $('deel').hidden = true;
   $('uitslag').hidden = false; $('uitslag').scrollTop = 0; piep(1320, .4); druk($('uAtleet'), 3);
   const feest = d ? n > d.n : n > vorig; $('uitslag').classList.toggle('feest', feest); if (feest) snippers();
 }
 let U;
 const uDicht = () => { const u = $('uitslag'), k = () => { u.hidden = true; u.classList.remove('weg'); }; if (kaal) return k(); u.classList.add('weg'); setTimeout(k, 250); };
 $('uDaag').onclick = async () => {
-  if (U.live) { uDicht(); if (Live.k?.jij.binnen) begin(false); return; }
   const link = duelLink(U.m, U.n, U.o), wat = `${U.n} ${woord(U.o, U.n)} ${modusTekst(U.m)}`;
   const tekst = U.duel ? `Jij deed er ${U.duel.n}, ik deed er ${wat}. Nog een keer?` : `Ik deed ${wat}. Doe jij er meer?`;
   if (navigator.share && !inClaude) { try { await navigator.share({ text: tekst, url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   $('deelTekst').value = tekst + '\n' + link; $('deel').hidden = false; $('uDaag').hidden = true; $('kopieer').textContent = 'Kopieer';
 };
 $('kopieer').onclick = async () => { try { await navigator.clipboard.writeText($('deelTekst').value); $('kopieer').textContent = 'Gekopieerd'; } catch { $('deelTekst').select(); $('kopieer').textContent = 'Kopieer de tekst hierboven zelf'; } };
-$('uKlaar').onclick = () => { if (U.live) Live.ophangen(); uDicht(); };
+$('uKlaar').onclick = uDicht;
 $('uNog').onclick = () => { $('uitslag').hidden = true; begin(!!D.sets.at(-1)?.tik); };
 $('startCamera').onclick = () => D.uitleg[D.oef] ? begin(false) : uitleg(true);
 $('startTik').onclick = zonder;
