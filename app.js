@@ -523,26 +523,26 @@ function stop() {
   if (s.duel) sluitDuel(); else toon();
   uitslag(s, vorig);
 }
-function uitslag({ m, n, o, duel: d }, vorig, live) {
-  U = { m, n, o, duel: d, live }; kijk1 = o; toon();
+const kopVan = (n, d, vorig) => d ? n > d.n ? `Je wint van ${d.van}` : n < d.n ? `${d.van} wint` : `Gelijk met ${d.van}` : n > vorig && vorig ? 'Nieuw record' : 'Goed gedaan';
+function uitslag({ m, n, o, duel: d }, vorig) {
+  U = { m, n, o, duel: d }; kijk1 = o; toon();
   let tekst = `${woord(o, n)} ${modusTekst(m)}`; if (d) tekst += `, ${d.van} deed er ${d.n}`;
-  $('uKop').textContent = d ? n > d.n ? `Je wint van ${d.van}` : n < d.n ? `${d.van} wint` : `Gelijk met ${d.van}` : n > vorig && vorig ? 'Nieuw record' : 'Goed gedaan';
+  $('uKop').textContent = kopVan(n, d, vorig);
   $('uAtleet').dataset.o = o; $('uAantal').textContent = 0; tel($('uAantal'), n); $('uTekst').textContent = tekst;
-  $('uDaag').textContent = live ? 'Rematch' : d ? 'Stuur je score terug' : 'Daag een vriend uit'; $('uDaag').hidden = false; $('deel').hidden = true; $('uNog').hidden = !!live; $('uKlaar').textContent = live ? 'Ophangen' : 'Klaar';
+  $('uDaag').textContent = d ? 'Stuur je score terug' : 'Daag een vriend uit'; $('uDaag').hidden = false; $('deel').hidden = true;
   $('uitslag').hidden = false; $('uitslag').scrollTop = 0; piep(1320, .4); druk($('uAtleet'), 3);
   const feest = d ? n > d.n : n > vorig; $('uitslag').classList.toggle('feest', feest); if (feest) snippers();
 }
 let U;
 const uDicht = () => { const u = $('uitslag'), k = () => { u.hidden = true; u.classList.remove('weg'); }; if (kaal) return k(); u.classList.add('weg'); setTimeout(k, 250); };
 $('uDaag').onclick = async () => {
-  if (U.live) { uDicht(); if (Live.k?.jij.binnen) begin(false); return; }
   const link = duelLink(U.m, U.n, U.o), wat = `${U.n} ${woord(U.o, U.n)} ${modusTekst(U.m)}`;
   const tekst = U.duel ? `Jij deed er ${U.duel.n}, ik deed er ${wat}. Nog een keer?` : `Ik deed ${wat}. Doe jij er meer?`;
   if (navigator.share && !inClaude) { try { await navigator.share({ text: tekst, url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   $('deelTekst').value = tekst + '\n' + link; $('deel').hidden = false; $('uDaag').hidden = true; $('kopieer').textContent = 'Kopieer';
 };
 $('kopieer').onclick = async () => { try { await navigator.clipboard.writeText($('deelTekst').value); $('kopieer').textContent = 'Gekopieerd'; } catch { $('deelTekst').select(); $('kopieer').textContent = 'Kopieer de tekst hierboven zelf'; } };
-$('uKlaar').onclick = () => { if (U.live) Live.ophangen(); uDicht(); };
+$('uKlaar').onclick = uDicht;
 $('uNog').onclick = () => { $('uitslag').hidden = true; begin(!!D.sets.at(-1)?.tik); };
 $('startCamera').onclick = () => D.uitleg[D.oef] ? begin(false) : uitleg(true);
 $('startTik').onclick = zonder;

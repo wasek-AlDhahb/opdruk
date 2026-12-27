@@ -280,6 +280,22 @@ dialog .lijst{background:#0718270f;margin-bottom:18px;max-height:42dvh;overflow:
 #s-duels .rand{margin-top:22px}#s-duels .klein{margin:8px 4px 0}
 #liveDeel textarea{display:block;width:100%;resize:none;background:#fff;color:var(--nacht);border-radius:20px;padding:14px 18px;margin-bottom:10px}
 
+/* napraten na de ronde: de ander boven, jij onder, knoppen aan de zijkant */
+#na{position:fixed;inset:0;z-index:5;background:var(--nacht);color:#fff;overflow:hidden;animation:op .42s var(--glij)}
+#na .tegel{position:absolute;inset:0 0 50%;width:100%;aspect-ratio:auto;border-radius:0}#na #naOnder{inset:50% 0 0}#naIk{transform:scaleX(-1)}#naBoven .atleet{transform:scaleX(-1)}#naBoven.leeg .atleet{opacity:.22;filter:grayscale(1)}
+#na .atleet{width:auto;height:78%}
+.naStand{position:absolute;left:22px;bottom:calc(24px + var(--onder));max-width:calc(100% - 130px);display:grid;text-shadow:0 2px 16px #071827,0 0 4px #071827;font-size:19px;font-weight:700}.naStand span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.naStand b{font-size:min(30vw,14vh);line-height:.9;font-weight:900;font-stretch:62%;letter-spacing:-.02em}.naStand b:empty{display:none}.naStand.boven2{bottom:calc(50% + 48px)}
+#naKop{position:absolute;left:14px;top:50%;transform:translateY(-50%);max-width:calc(100% - 122px);background:var(--wit);color:var(--nacht);border-radius:24px;padding:11px 20px 12px;display:grid;overflow-wrap:anywhere}
+#naKop b{font-size:25px;line-height:1.05;font-weight:900;font-stretch:62%}#naKop span{font-size:15px;font-weight:600;line-height:1.3}#na.winst #naKop{background:var(--limoen)}
+#naKnop{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:grid;gap:14px;justify-items:center;width:84px}
+#naKnop button{display:grid;justify-items:center;gap:5px;font-size:14px;font-weight:700}#naKnop button>span{text-shadow:0 1px 8px #071827,0 0 3px #071827}
+#naKnop i{width:58px;height:58px;border-radius:99px;display:grid;place-items:center;background:#071827cc}#naKnop svg{width:27px;height:27px}#naKnop .mic{background:#071827cc}#naKnop .mic.uit{background:var(--wit)}
+#naWeer i{width:72px;height:72px;background:var(--limoen);color:var(--nacht)}#naWeer svg{width:34px;height:34px}#naDag i{background:#d1293d}#naKnop button:disabled{opacity:.4}
+#naWeer.roept i{animation:roept 1s ease-in-out infinite}@keyframes roept{50%{transform:scale(1.12);box-shadow:0 0 0 9px #d4ff0055}}
+@media(max-height:620px){#naKnop{gap:7px}#naKnop i,#naKnop .mic{width:50px;height:50px}#naWeer i{width:60px;height:60px}}
+@media(orientation:landscape) and (max-height:520px){#na .tegel{inset:0 50% 0 0;width:50%}#na #naOnder{inset:0 0 0 50%}.naStand.boven2{bottom:calc(14px + var(--onder))}.naStand:not(.boven2){left:calc(50% + 18px);bottom:calc(14px + var(--onder));max-width:26%}#naKop{top:14px;transform:none}#naKnop{gap:4px}#naKnop button{gap:1px;font-size:12px}#naKnop i,#naKnop .mic{width:40px;height:40px}#naWeer i{width:46px;height:46px}}
+
 #uitslag{position:fixed;inset:0;z-index:6;background:radial-gradient(ellipse 90% 34% at 50% 56%,#1d4a68,#071827);overflow:auto;animation:op .42s var(--glij)}
 #uitslag.weg{animation:neer .26s ease-in forwards}
 #uitslag.feest{background:var(--limoen);color:var(--nacht)}
@@ -294,7 +310,7 @@ dialog .lijst{background:#0718270f;margin-bottom:18px;max-height:42dvh;overflow:
 #deel{text-align:left}#deel label{display:block;font-weight:700;margin-bottom:8px}
 #deel textarea{display:block;width:100%;resize:none;background:#fff;color:var(--nacht);border-radius:20px;padding:14px 18px}
 #deel .groot{margin-top:10px}
-#snippers{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#snippers{position:fixed;inset:0;z-index:8;overflow:hidden;pointer-events:none}
 #snippers i{position:absolute;top:-30px;width:12px;height:20px;border-radius:3px;animation:val 2.5s linear both}
 @keyframes val{to{transform:translate(var(--x),110vh) rotate(var(--d))}}
 

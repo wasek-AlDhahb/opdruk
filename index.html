@@ -159,10 +159,24 @@
     <div class="lobbyVoet"><button class="mic" id="lStil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/><path class="streep" d="M4 4l16 16"/></svg></button><button class="mic" id="lCam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM15 11l6-3.500v9L15 13"/><path class="streep" d="M4 4l16 16"/></svg></button><button class="rand" id="lDag">Ophangen</button></div>
   </div>
 </div>
+<div id="na" hidden>
+  <div class="tegel" id="naBoven"><div class="atleet" aria-hidden="true"></div><video id="naJij" playsinline muted></video></div>
+  <div class="tegel" id="naOnder"><div class="atleet" aria-hidden="true"></div><video id="naIk" playsinline muted></video></div>
+  <p class="naStand boven2"><span id="naNaamJij"></span><b id="naNJij"></b></p>
+  <p class="naStand"><span id="naNaamIk"></span><b id="naNIk"></b></p>
+  <div id="naKop" role="status"><b id="naTitel"></b><span id="naTekst"></span></div>
+  <div id="naKnop">
+    <button id="naWeer"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6"/></svg></i><span></span></button>
+    <button id="naOef"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.500"/><circle cx="8" cy="16" r="2.500"/></svg></i><span>Oefening</span></button>
+    <button class="mic" id="naStil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21"/><path class="streep" d="M4 4l16 16"/></svg></button>
+    <button class="mic" id="naCam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM15 11l6-3.500v9L15 13"/><path class="streep" d="M4 4l16 16"/></svg></button>
+    <button id="naDag"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.500c5-5 13-5 18 0l-2.500 2.500-3.500-1.800v-2.700c-2-.7-4-.7-6 0v2.700L5.500 17z"/></svg></i><span>Ophangen</span></button>
+  </div>
+</div>
+<div id="snippers" aria-hidden="true"></div>
 <audio id="stem" autoplay playsinline></audio>
 
 <div id="uitslag" hidden>
-  <div id="snippers" aria-hidden="true"></div>
   <div class="blad">
     <p id="uKop"></p>
     <output id="uAantal">0</output>
