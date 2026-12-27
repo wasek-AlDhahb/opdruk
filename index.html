@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Opdruk</title>
+<meta name="claude:search" content="Push-up teller voor je telefoon. De camera telt elke push-up, met een dagdoel, weekoverzicht en records. Je daagt vrienden uit met een link. Er is ook een modus zonder camera, waarbij je het scherm met je neus aantikt. Donkerblauwe sportbaan bij nacht met een 3D-sporter onder een schijnwerper en limoengroene accenten. Ook wel: push-up counter, opdrukken, fitness challenge app.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Opdruk">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icoon-180.png">
+<link rel="icon" href="icoon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<main id="thuis">
+  <section class="veld">
+    <header><b>Opdruk</b><claude-share></claude-share></header>
+    <h1><span id="nu">0</span><small>van <span id="doelTekst">30</span> vandaag</small></h1>
+    <div class="toneel"><i class="vloer"></i><i class="bundel"></i><div class="atleet" id="atleet" role="img" aria-label="Sporter die een push-up doet"></div></div>
+    <div id="meter" role="img"><i id="vol"></i></div>
+    <div id="duelKaart" hidden>
+      <h2 id="duelTitel"></h2>
+      <p id="duelUitleg"></p>
+      <button class="tekst" id="duelWeg">Niet nu</button>
+    </div>
+    <div class="keuze" id="modi" role="group" aria-label="Hoe lang"></div>
+    <button class="groot" id="startCamera">Start</button>
+    <button class="rand" id="startTik">Zonder camera: tik met je neus</button>
+    <p class="klein" id="uitleg">Zet je telefoon rechtop op de grond, 1 tot 2 meter voor je. Je gezicht, schouders en handen moeten in beeld zijn. Er wordt geen video opgeslagen of verstuurd.</p>
+  </section>
+
+  <section class="wit">
+    <h2>Deze week</h2>
+    <div id="week"></div>
+    <div class="cijfers" id="cijfers"></div>
+  </section>
+
+  <section>
+    <h2>Duels</h2>
+    <div id="duels"></div>
+  </section>
+
+  <section>
+    <h2>Sets</h2>
+    <div id="sets"></div>
+  </section>
+
+  <section>
+    <h2>Instellingen</h2>
+    <label for="naam">Je naam in duels</label>
+    <input id="naam" maxlength="20" autocomplete="nickname" placeholder="Naam">
+    <label for="doel">Dagdoel</label>
+    <input id="doel" type="number" inputmode="numeric" min="1" max="2000">
+    <label for="geluid">Bij elke push-up</label>
+    <select id="geluid"><option value="piep">Piep</option><option value="stem">Stem telt mee</option><option value="uit">Geen geluid</option></select>
+    <p class="klein" id="installeer" hidden>Als app op je iPhone: open deze pagina in Safari, tik op Deel en kies Zet op beginscherm.</p>
+  </section>
+</main>
+
+<div id="live" hidden>
+  <video id="beeld" playsinline muted></video>
+  <canvas id="lijnen"></canvas>
+  <div class="boven"><span id="klok"></span><span id="tegen"></span></div>
+  <output id="teller">0</output>
+  <div class="atleet" id="tikAtleet" aria-hidden="true"></div>
+  <p id="hint" role="status"></p>
+  <div id="diepte" aria-hidden="true"><i></i></div>
+  <button id="stop">Stop</button>
+</div>
+
+<div id="uitslag" hidden>
+  <div id="snippers" aria-hidden="true"></div>
+  <div class="blad">
+    <p id="uKop"></p>
+    <output id="uAantal">0</output>
+    <p id="uTekst"></p>
+    <div class="atleet" id="uAtleet" aria-hidden="true"></div>
+    <button class="groot" id="uDaag">Daag een vriend uit</button>
+    <div id="deel" hidden>
+      <label for="deelTekst">Stuur dit naar je vriend</label>
+      <textarea id="deelTekst" rows="4" readonly></textarea>
+      <button class="groot" id="kopieer">Kopieer</button>
+    </div>
+    <button class="rand" id="uNog">Nog een set</button>
+    <button class="tekst" id="uKlaar">Klaar</button>
+  </div>
+</div>
+
+<div id="toast" role="status" hidden><span></span><button>Zet terug</button></div>
+
+<script src="teller.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
