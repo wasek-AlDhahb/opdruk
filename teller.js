@@ -9,7 +9,11 @@
     zicht: 0.5,       // hoe zeker het model van een arm moet zijn
     kantel: 0.78,     // 0 = romp ligt plat, 1 = romp staat rechtop
     houding: 350,     // ms in push-uphouding voordat er geteld wordt
-    glad: 90          // ms, demping van trillingen
+    glad: 90,         // ms, demping van trillingen
+    /* Van dichtbij of schuin lijkt een arm nooit helemaal gestrekt. Dan telt hoe ver de schouders naar de handen zakken. */
+    zak: 0.25,        // deel van de hoogte dat de schouders moeten zakken
+    terug: 0.7,       // deel daarvan dat ze weer omhoog moeten
+    buig: 10          // graden die de elleboog daarbij minstens buigt
   };
   /* Zelfde namen, andere grenzen. bij: 'laag' telt zodra het diepste punt er is (kin bij de stang). */
   const OEF = {
@@ -64,7 +68,7 @@
       const plat = p => [p.x * verhouding, p.y];
       const h3 = hoek(xyz(w[s]), xyz(w[s + 2]), xyz(w[s + 4]));
       const h2 = hoek(plat(l[s]), plat(l[s + 2]), plat(l[s + 4]));
-      armen.push({ z, h: (h3 + h2) / 2, steunt: l[s + 4].y > l[s].y });
+      armen.push({ z, h: (h3 + h2) / 2, steunt: l[s + 4].y > l[s].y, op: l[s + 4].y - l[s].y });
     }
     if (!armen.length) return { zichtbaar: false };
     const som = armen.reduce((t, a) => t + a.z, 0);
@@ -74,6 +78,7 @@
     return {
       zichtbaar: true,
       hoek: armen.reduce((t, a) => t + a.h * a.z, 0) / som,
+      hoogte: armen.reduce((t, a) => t + a.op * a.z, 0) / som,
       kantel,
       inHouding: kantel < INST.kantel && armen.some(a => a.steunt)
     };
@@ -84,7 +89,7 @@
     reset() {
       this.aantal = 0; this.fase = 'wacht'; this.h = null; this.t = 0;
       this.top = 0; this.dal = 999; this.sinds = null; this.uit = null; this.laatste = -1e9;
-      this.klaar = false;
+      this.klaar = false; this.s = null; this.sTop = 0; this.sDal = 9;
     }
     telMee(t, u) { if (t - this.laatste >= this.inst.minTijd) { this.aantal++; this.laatste = t; u.rep = true; } }
     /* Geeft {klaar, hoek, rep, ondiep, reden} terug. */
@@ -94,26 +99,29 @@
       const goed = m && m.zichtbaar && m.inHouding;
       if (!goed) {
         this.uit ??= t;
-        if (t - this.uit > 500) { this.sinds = null; this.klaar = false; this.fase = 'wacht'; this.h = null; }
+        if (t - this.uit > 500) { this.sinds = null; this.klaar = false; this.fase = 'wacht'; this.h = this.s = null; }
         uitslag.reden = !m || !m.zichtbaar ? 'zoek' : 'staat';
         uitslag.klaar = this.klaar; uitslag.hoek = this.h; return uitslag;
       }
       this.uit = null; this.sinds ??= t;
       const a = this.h === null ? 1 : 1 - Math.exp(-(t - this.t) / I.glad);
       this.h = this.h === null ? m.hoek : this.h + a * (m.hoek - this.h);
-      this.t = t; const h = this.h;
+      if (m.hoogte !== undefined) this.s = this.s === null ? m.hoogte : this.s + a * (m.hoogte - this.s);
+      this.t = t; const h = this.h, s = this.s, S = I.zak && s !== null;
       if (!this.klaar && t - this.sinds >= I.houding) this.klaar = true;
       if (this.fase === 'wacht') {
-        if (this.klaar && h > I.hoog) { this.fase = 'omlaag'; this.top = h; this.dal = h; }
+        if (this.klaar && (S || h > I.hoog)) { this.fase = 'omlaag'; this.top = this.dal = h; this.sTop = this.sDal = s; }
       } else if (this.fase === 'omlaag') {
         if (h > this.top) { this.top = h; this.dal = h; }
-        this.dal = Math.min(this.dal, h);
-        if (h < I.laag && this.top - h > I.zwaai) { this.fase = 'omhoog'; if (I.bij === 'laag') this.telMee(t, uitslag); }
+        this.dal = Math.min(this.dal, h); if (S) { this.sTop = Math.max(this.sTop, s); this.sDal = s; }
+        const gezakt = S && this.sTop > 0.04 && this.sTop - s > this.sTop * I.zak && this.top - h > I.buig;
+        if ((h < I.laag && this.top - h > I.zwaai) || gezakt) { this.fase = 'omhoog'; if (I.bij === 'laag') this.telMee(t, uitslag); }
         else if (this.top - this.dal > 15 && h > this.dal + 12 && h > I.hoog) { uitslag.ondiep = true; this.top = h; this.dal = h; }
       } else {
-        this.dal = Math.min(this.dal, h);
-        if (h > I.hoog && h - this.dal > I.zwaai) {
-          this.fase = 'omlaag'; this.top = h; this.dal = h;
+        this.dal = Math.min(this.dal, h); if (S) this.sDal = Math.min(this.sDal, s);
+        const diep = this.sTop - this.sDal, op = S && diep > this.sTop * I.zak && s - this.sDal > diep * I.terug && h - this.dal > I.buig;
+        if ((h > I.hoog && h - this.dal > I.zwaai) || op) {
+          this.fase = 'omlaag'; this.top = h; this.dal = h; this.sTop = this.sDal = s;
           if (I.bij !== 'laag') this.telMee(t, uitslag);
         }
       }
