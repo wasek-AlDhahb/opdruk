@@ -27,6 +27,7 @@ const woord = (o, n) => n === 1 ? OEF[o].een : OEF[o].veel;
 let D = { naam: '', geluid: 'piep', modus: 0, oef: 'pushup', sets: [], duels: [], water: [] };
 try { D = { ...D, ...JSON.parse(localStorage.getItem(SLEUTEL) || '{}') }; } catch {}
 D.doelen = { pushup: +D.doel || 30, squat: 30, pullup: 10, water: 2000, ...D.doelen }; delete D.doel;
+D.doelen.water = Math.max(500, Math.round(D.doelen.water / 100) * 100);
 if (!OEF[D.oef]) D.oef = 'pushup';
 if (typeof D.uitleg !== 'object' || !D.uitleg) D.uitleg = D.uitleg ? { pushup: 1 } : {};
 const oefVan = x => x.o || 'pushup';
@@ -114,9 +115,11 @@ function naamCode(s) {
 function leesDuel() {
   const m = /^#duel-(\d{1,3})-(\d{1,4})-([nh])-([A-Za-z0-9]{0,160})(?:-([sp]))?$/.exec(location.hash);
   if (!m || !MODI.some(x => x[0] === +m[1])) return null;
-  let van = m[4];
-  if (m[3] === 'h') { try { van = new TextDecoder().decode(new Uint8Array((van.match(/../g) || []).map(x => parseInt(x, 16)))); } catch { van = ''; } }
-  return { m: +m[1], n: +m[2], van: van.slice(0, 20) || 'Een vriend', o: { s: 'squat', p: 'pullup' }[m[5]] || 'pushup' };
+  return { m: +m[1], n: +m[2], van: leesNaam(m[3], m[4]) || 'Een vriend', o: { s: 'squat', p: 'pullup' }[m[5]] || 'pushup' };
+}
+function leesNaam(soort, van) {
+  if (soort === 'h') { try { van = new TextDecoder().decode(new Uint8Array((van.match(/../g) || []).map(x => parseInt(x, 16)))); } catch { van = ''; } }
+  return van.slice(0, 20);
 }
 function duelLink(m, n, o) {
   const basis = inClaude && CLAUDE_LINK ? CLAUDE_LINK : location.href.split('#')[0];
@@ -131,6 +134,17 @@ $('duelWeg').onclick = sluitDuel;
 const wanneer = t => { const d = dag(t), u = new Date(t).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
   return (d === dagTerug(0) ? 'Vandaag' : d === dagTerug(1) ? 'Gisteren' : new Date(t).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })) + ' ' + u; };
 let alles = false;
+const sleutelVan = n => String(n).trim().toLowerCase();
+const uitkomst = d => Math.sign(d.mijn - d.hun);
+const wl = d => { const u = uitkomst(d); return `<i class="wl ${u > 0 ? 'w' : u < 0 ? 'l' : ''}" role="img" aria-label="${u > 0 ? 'Gewonnen' : u < 0 ? 'Verloren' : 'Gelijk'}">${u > 0 ? 'W' : u < 0 ? 'L' : '='}</i>`; };
+const stand = r => { const g = r.filter(d => uitkomst(d) > 0).length, v = r.filter(d => uitkomst(d) < 0).length, x = r.length - g - v; return `${g} gewonnen, ${v} verloren${x ? `, ${x} gelijk` : ''}`; };
+const duelRij = (d, naam) => `<div class="rij">${wl(d)}<span>${naam ? esc(d.van) : (OEF[d.o] || OEF.pushup).naam}<small>${naam ? (OEF[d.o] || OEF.pushup).naam + ' ' : ''}${modusTekst(d.m)}, ${wanneer(d.t).toLowerCase()}</small></span><em>${+d.mijn} – ${+d.hun}</em></div>`;
+$('duels').onclick = e => {
+  const w = e.target.closest('[data-wie]')?.dataset.wie; if (w === undefined) return;
+  const r = D.duels.filter(d => sleutelVan(d.van) === w).reverse(); if (!r.length) return;
+  open(`<h2>Tegen ${esc(r[0].van)}</h2><p>${stand(r)}. Jouw score staat steeds vooraan.</p><div class="lijst">${r.map(d => duelRij(d)).join('')}</div><button class="groot" id="velRematch">Rematch</button>`,
+    { velRematch: () => { dicht(true); Live.vraag({ oef: OEF[r[0].o] ? r[0].o : 'pushup', m: r[0].m || 30 }); } });
+};
 function toon() {
   const o = D.oef, doel = D.doelen[o], n = totaal(dagTerug(0), o);
   keuze($('oefeningen'), oefKeuze, o, x => { if (duel) return; D.oef = x; bewaar(); toon(); }); $('oefeningen').hidden = !!duel;
@@ -147,12 +161,15 @@ function toon() {
   const week = [6, 5, 4, 3, 2, 1, 0].map(dagTerug);
   $('stippen').innerHTML = week.map(d => { const x = totaal(d, o); return `<i class="${x >= doel ? 'vol' : x ? 'deels' : ''}"></i>`; }).join('');
   $('stippen').setAttribute('aria-label', `Doel gehaald op ${week.filter(d => totaal(d, o) >= doel).length} van de laatste 7 dagen`);
+  if ($('waterDoel2')) $('waterDoel2').querySelector('em').textContent = `${liter(D.doelen.water)} liter`;
   if (tab === 'dashboard') toonDashboard(week);
   if (tab === 'duels') {
     $('tussen').hidden = !D.duels.length;
     $('wGewonnen').textContent = D.duels.filter(d => d.mijn > d.hun).length; $('wVerloren').textContent = D.duels.filter(d => d.mijn < d.hun).length;
-    $('duels').innerHTML = D.duels.length ? '<div class="lijst">' + [...D.duels].reverse().slice(0, 20).map(d => `<div class="rij"><b>${+d.mijn}</b><span>${d.mijn > d.hun ? 'Gewonnen van' : d.mijn < d.hun ? 'Verloren van' : 'Gelijk met'} ${esc(d.van)}<small>${esc(d.van)} deed er ${+d.hun}, ${OEF[d.o]?.veel || 'push-ups'} ${modusTekst(d.m)}</small></span></div>`).join('') + '</div>'
-      : '<div class="leegte"><b>Nog geen duels</b>Doe een set en stuur je score als link. Je vriend opent hem, doet ook een set en stuurt een score terug.</div>';
+    const recent = [...D.duels].reverse(), groep = new Map(); for (const d of recent) { const k = sleutelVan(d.van); groep.has(k) ? groep.get(k).push(d) : groep.set(k, [d]); }
+    const wie = [...groep.values()];
+    $('duels').innerHTML = recent.length ? '<h3>Tegen wie</h3><div class="lijst">' + wie.map(r => `<button class="rij" data-wie="${esc(sleutelVan(r[0].van))}"><span>${esc(r[0].van)}<small>${stand(r)}</small></span><span class="reeks" aria-hidden="true">${r.slice(0, 5).reverse().map(wl).join('')}</span></button>`).join('') + '</div><h3>Laatste duels</h3><div class="lijst">' + recent.slice(0, 20).map(d => duelRij(d, true)).join('') + '</div>'
+      : '<div class="leegte"><b>Nog geen duels</b>Start een live duel en stuur de link naar je vriend.</div>';
   }
 }
 
@@ -248,8 +265,23 @@ $('sets').onclick = e => {
 };
 $('naam').value = D.naam;
 $('naam').oninput = e => { D.naam = e.target.value; bewaar(); };
-const DOELEN = [...OEFS.map(o => [o, OEF[o].naam, 5, 2000]), ['water', 'Water in ml', 250, 10000]];
-$('doelen').innerHTML = DOELEN.map(([o, naam]) => `<div class="regel"><label for="doel-${o}">${naam}</label><span class="stap"><button data-d="-1" aria-label="${naam} lager">${PM[0]}</button><input id="doel-${o}" type="number" inputmode="numeric" min="1" enterkeyhint="done"><button data-d="1" aria-label="${naam} hoger">${PM[1]}</button></span></div>`).join('');
+const DOELEN = OEFS.map(o => [o, OEF[o].naam, 5, 2000]);
+$('doelen').innerHTML = DOELEN.map(([o, naam]) => `<div class="regel"><label for="doel-${o}">${naam}</label><span class="stap"><button data-d="-1" aria-label="${naam} lager">${PM[0]}</button><input id="doel-${o}" type="number" inputmode="numeric" min="1" enterkeyhint="done"><button data-d="1" aria-label="${naam} hoger">${PM[1]}</button></span></div>`).join('') + '<button class="regel" id="waterDoel2"><span>Water</span><em></em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>';
+/* Waterdoel: de knop springt altijd naar het dichtstbijzijnde streepje van 100 ml. */
+function waterDoel() {
+  const LAAG = 500, HOOG = 5000, STAP = 100;
+  open(`<h2>Water per dag</h2><p class="groot-getal"><b id="wdGetal"></b>liter</p><div class="schuif" id="wdSchuif"><i></i><u></u><input id="wdIn" type="range" min="${LAAG}" max="${HOOG}" step="${STAP}" aria-label="Waterdoel per dag"></div><div class="streepjes" aria-hidden="true">${'<i></i>'.repeat((HOOG - LAAG) / STAP + 1)}</div><div class="uiteinden"><span>0,5 liter</span><span>5 liter</span></div><button class="groot" id="wdKlaar">Klaar</button>`, { wdKlaar: () => dicht() });
+  const el = $('wdSchuif'), inp = $('wdIn');
+  const laat = v => { inp.value = v; inp.setAttribute('aria-valuetext', `${liter(v)} liter`); el.style.setProperty('--p', (v - LAAG) / (HOOG - LAAG)); $('wdGetal').textContent = (v / 1000).toLocaleString('nl-NL', { minimumFractionDigits: 1 }); };
+  const zet = v => { v = Math.max(LAAG, Math.min(HOOG, Math.round(v / STAP) * STAP)); if (v === D.doelen.water) return; D.doelen.water = v; laat(v); navigator.vibrate?.(8); bewaar(); toon(); };
+  const op = e => { const r = el.getBoundingClientRect(); zet(LAAG + (e.clientX - r.left) / r.width * (HOOG - LAAG)); };
+  el.onpointerdown = e => { el.setPointerCapture(e.pointerId); el.classList.add('vast'); op(e); };
+  el.onpointermove = e => { if (el.classList.contains('vast')) op(e); };
+  el.onpointerup = el.onpointercancel = () => el.classList.remove('vast');
+  inp.oninput = () => zet(+inp.value);
+  laat(Math.min(HOOG, D.doelen.water));
+}
+$('waterDoel').onclick = $('waterDoel2').onclick = waterDoel;
 DOELEN.forEach(([o, , stap, max], i) => {
   const rij = $('doelen').children[i], inp = $('doel-' + o); inp.value = D.doelen[o];
   rij.onclick = e => { const d = +e.target.closest('button')?.dataset.d; if (!d) return; const v = D.doelen[o]; D.doelen[o] = Math.max(stap, Math.min(max, (d > 0 ? Math.floor(v / stap) : Math.ceil(v / stap)) * stap + d * stap)); inp.value = D.doelen[o]; bewaar(); toon(); };
@@ -272,7 +304,7 @@ const zonder = () => D.oef === 'pushup' ? begin(true) : invullen(D.oef);
 $('hulp').onclick = $('hulp2').onclick = () => uitleg(false);
 $('nieuwDuel').onclick = () => {
   let m = D.modus || 30, o = D.oef;
-  open(`<h2>Duel met een link</h2><p>Doe eerst zelf een set. Daarna stuur je je score als link.</p><div class="keuze" id="velOef" role="group" aria-label="Oefening"></div><div class="keuze" id="velModi" role="group" aria-label="Hoe lang"></div><button class="groot" id="velGa">Start je set</button><button class="stil" id="velTik">Zonder camera</button>`,
+  open(`<h2>Stuur je score</h2><p>Doe eerst zelf een set. Daarna stuur je je score als link.</p><div class="keuze" id="velOef" role="group" aria-label="Oefening"></div><div class="keuze" id="velModi" role="group" aria-label="Hoe lang"></div><button class="groot" id="velGa">Start je set</button><button class="stil" id="velTik">Zonder camera</button>`,
     { velGa: () => ga(false), velTik: () => ga(true) });
   const zet = () => keuze($('velModi'), MODI.slice(1), m, x => { m = x; zet(); }); zet();
   const zetO = () => { keuze($('velOef'), oefKeuze, o, x => { o = x; zetO(); }); $('velTik').hidden = o !== 'pushup'; }; zetO();
@@ -333,8 +365,9 @@ async function begin(tik) {
   hint('Camera starten');
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), { name: 'NotAllowedError' });
-    const st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } });
-    if (S !== s) return st.getTracks().forEach(t => t.stop());
+    const st = live?.cam ? live.mic : await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } });
+    s.gedeeld = !!live?.cam;                      // in een live duel staat de camera al aan
+    if (S !== s) return s.gedeeld || st.getTracks().forEach(t => t.stop());
     s.stroom = st; $('beeld').srcObject = st; await $('beeld').play();
     hint('Teller laden');
     await laadModel(p => { if (S === s) hint(`Teller laden: ${p}%`); });
@@ -397,11 +430,11 @@ $('live').addEventListener('pointerdown', e => {
 });
 function ruimOp() {
   const s = S; S = null; if (!s) return;
-  clearInterval(s.iv); s.stroom?.getTracks().forEach(t => t.stop()); $('beeld').srcObject = null; s.slot?.release?.().catch?.(() => {});
+  clearInterval(s.iv); if (!s.gedeeld) s.stroom?.getTracks().forEach(t => t.stop()); $('beeld').srcObject = null; s.slot?.release?.().catch?.(() => {});
   $('live').hidden = true;
 }
 function noteer(s) { const t = Date.now(); D.sets.push({ id: t.toString(36), t, n: s.n, m: s.m, ...(s.o !== 'pushup' && { o: s.o }), ...(s.tik && { tik: 1 }) }); bewaar(); }
-function noteerDuel(d, mijn) { const t = Date.now(); D.duels.push({ id: t.toString(36), t, van: d.van, hun: d.n, mijn, m: d.m, o: d.o }); bewaar(); }
+function noteerDuel(d, mijn) { const t = Date.now(); D.duels.push({ id: t.toString(36), t, van: d.van, hun: d.n, mijn, m: d.m, o: d.o, ...(d.live && { live: 1 }) }); bewaar(); }
 function stop() {
   const s = S; if (!s) return; if (s.live) return Live.gestopt(s);
   ruimOp(); if (!s.n) return toon();
@@ -414,14 +447,14 @@ function uitslag({ m, n, o, duel: d }, vorig, live) {
   let tekst = `${woord(o, n)} ${modusTekst(m)}`; if (d) tekst += `, ${d.van} deed er ${d.n}`;
   $('uKop').textContent = d ? n > d.n ? `Je wint van ${d.van}` : n < d.n ? `${d.van} wint` : `Gelijk met ${d.van}` : n > vorig && vorig ? 'Nieuw record' : 'Goed gedaan';
   $('uAtleet').dataset.o = o; $('uAantal').textContent = 0; tel($('uAantal'), n); $('uTekst').textContent = tekst;
-  $('uDaag').textContent = live ? 'Nog een ronde' : d ? 'Stuur je score terug' : 'Daag een vriend uit'; $('uDaag').hidden = false; $('deel').hidden = true; $('uNog').hidden = !!live; $('uKlaar').textContent = live ? 'Ophangen' : 'Klaar';
+  $('uDaag').textContent = live ? 'Rematch' : d ? 'Stuur je score terug' : 'Daag een vriend uit'; $('uDaag').hidden = false; $('deel').hidden = true; $('uNog').hidden = !!live; $('uKlaar').textContent = live ? 'Ophangen' : 'Klaar';
   $('uitslag').hidden = false; $('uitslag').scrollTop = 0; piep(1320, .4); druk($('uAtleet'), 3);
   const feest = d ? n > d.n : n > vorig; $('uitslag').classList.toggle('feest', feest); if (feest) snippers();
 }
 let U;
 const uDicht = () => { const u = $('uitslag'), k = () => { u.hidden = true; u.classList.remove('weg'); }; if (kaal) return k(); u.classList.add('weg'); setTimeout(k, 250); };
 $('uDaag').onclick = async () => {
-  if (U.live) return uDicht();
+  if (U.live) { uDicht(); if (Live.k?.jij.binnen) begin(false); return; }
   const link = duelLink(U.m, U.n, U.o), wat = `${U.n} ${woord(U.o, U.n)} ${modusTekst(U.m)}`;
   const tekst = U.duel ? `Jij deed er ${U.duel.n}, ik deed er ${wat}. Nog een keer?` : `Ik deed ${wat}. Doe jij er meer?`;
   if (navigator.share && !inClaude) { try { await navigator.share({ text: tekst, url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }

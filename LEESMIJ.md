@@ -4,7 +4,7 @@ Teller voor push-ups, squats en pull-ups als webapp, met dashboard. Geen bouwsta
 
 - `teller.js` telt; drempels staan bovenin bij `OEF`
 - `app.js` schermen, camera, duels, dashboard, water, export naar CSV, opslag (localStorage)
-- `live.js` live duel met spraak: WebRTC via PeerJS, met de openbare PeerJS-server om de verbinding te leggen
+- `live.js` live duel met beeld en spraak: WebRTC via PeerJS, met de openbare PeerJS-server om de verbinding te leggen
 - `lib/` MediaPipe tasks-vision 1.2.3, Pose Landmarker lite en PeerJS 1.5.5 (MIT)
 - `sw.js` maakt de app offline bruikbaar: verhoog `VERSIE` bij elke wijziging
 

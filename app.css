@@ -121,7 +121,7 @@ button.regel:active{background:#ffffff0f}
 .meer{display:block;width:100%;min-height:52px;font-weight:700}
 .leegte{background:var(--vak);border-radius:24px;padding:22px 20px;color:var(--ink)}
 .leegte b{display:block;font-size:19px;margin-bottom:4px}
-#s-duels .groot{margin-top:14px}
+
 .klein{font-size:14.5px;line-height:1.45;color:var(--zacht);margin:16px 4px 0}
 
 .kaart+.kaart,.cijfers+.kaart{margin-top:10px}.ringen+.kaart{margin-top:22px}
@@ -142,6 +142,22 @@ button.regel:active{background:#ffffff0f}
 .glazen button{min-height:52px;border-radius:99px;background:#ffffff1f;font-weight:700;display:grid;place-items:center}
 .glazen button:active,.maandkop button:active{transform:scale(.95)}
 .glazen button:disabled{opacity:.35}
+#waterDoel{margin-left:auto;align-self:center;flex:none;min-height:44px;padding:0 20px;border-radius:99px;background:#ffffff1f;font-weight:700}
+.regel em{font-style:normal;font-weight:800;font-size:18px}
+/* schuifbalk die naar elke 100 ml springt */
+.groot-getal{text-align:center;font-size:20px;font-weight:700;margin:10px 0 6px!important}
+.groot-getal b{display:block;margin-bottom:20px;font-size:112px;line-height:.86;font-weight:900;font-stretch:62%;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.schuif{position:relative;height:64px;margin:0 18px;touch-action:none;cursor:pointer;--p:0}
+.schuif::before,.schuif i{content:"";position:absolute;left:-18px;top:22px;height:20px;border-radius:99px}
+.schuif::before{right:-18px;background:#0718271f}
+.schuif i{width:calc(var(--p)*100% + 36px*var(--p) + 18px*(1 - var(--p)));background:var(--nacht);transition:width .2s var(--veer)}
+.schuif u{position:absolute;top:12px;left:calc(var(--p)*100% - 20px);width:40px;height:40px;border-radius:99px;background:var(--limoen);border:5px solid var(--nacht);transition:left .2s var(--veer),transform .2s var(--veer)}
+.schuif.vast u{transform:scale(1.18)}
+.schuif input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.schuif:has(input:focus-visible) u{outline:3px solid var(--nacht);outline-offset:3px}
+.streepjes{display:flex;justify-content:space-between;margin:0 18px;height:14px;align-items:flex-start}
+.streepjes i{width:2px;margin:0 -1px;height:7px;border-radius:2px;background:#07182740}.streepjes i:nth-child(5n+1){height:14px;background:#071827a6}
+.uiteinden{display:flex;justify-content:space-between;font-weight:600;font-size:15px;color:var(--zacht);margin:4px 0 20px}
 .maandkop{display:flex;align-items:center;justify-content:space-between;margin:-8px -8px 6px}
 .maandkop b{font-size:28px;font-weight:900;font-stretch:62%}.maandkop b::first-letter{text-transform:uppercase}
 .maandkop button{width:44px;height:44px;display:grid;place-items:center}.maandkop button:disabled{opacity:.25}
@@ -205,28 +221,50 @@ dialog .keuze{--n:3;background:#0718271a}dialog .keuze::before{background:var(--
 #diepte i{position:absolute;inset:0 0 auto;height:0;border-radius:99px;background:var(--limoen)}
 
 /* live duel */
-#lobby{position:fixed;inset:0;z-index:4;overflow:hidden auto;background:radial-gradient(ellipse 100% 30% at 50% 41%,#1d4a68,#071827);animation:op .42s var(--glij)}
+#lobby,#uitnodiging{position:fixed;inset:0;z-index:4;overflow:hidden auto;background:radial-gradient(ellipse 100% 30% at 50% 41%,#1d4a68,#071827);animation:op .42s var(--glij)}
 .lobbyIn{min-height:100%;max-width:500px;margin:auto;display:flex;flex-direction:column;text-align:center;padding:calc(26px + var(--boven)) var(--rand) calc(18px + var(--onder))}
+#uitnodiging{animation:none}
+.merk{font-size:24px;font-weight:900;font-stretch:62%;color:#c3d3de}
+#uitnodiging h2{font-size:min(15vw,64px);line-height:.95;margin:10px 0 8px;overflow-wrap:anywhere;text-wrap:balance}#iTekst{font-weight:600}
+.baan.een{display:grid;grid-template-columns:1fr}.een .atleet{justify-self:center;width:min(100%,46vh)}.een .atleet:is([data-o=squat],[data-o=pullup]){width:min(56%,26vh)}
+#iForm{text-align:left}#uitnodiging .veld input{background:var(--wit)}
+.wl{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-style:normal;font-size:28px;line-height:1;font-weight:900;font-stretch:62%;color:#fff;background:#3a627d}
+.wl.w{background:#15803d}.wl.l{background:#d1293d}
+.rij .reeks{flex:none;display:flex;gap:4px}#s-duels .stil{margin:6px 4px 16px}.reeks .wl{width:24px;height:24px;border-radius:8px;font-size:16px}
+button.rij:active{background:#ffffff0f}.rij em{font-style:normal;font-size:30px;font-weight:900;font-stretch:62%;font-variant-numeric:tabular-nums;white-space:nowrap}
+#duels{margin-bottom:16px}#duels h3:first-child{margin-top:18px}
+dialog .lijst{background:#0718270f;margin-bottom:18px;max-height:42dvh;overflow:auto}dialog .rij+.rij::before{background:#0718271a}
 #lobby h2{font-size:44px;line-height:1}#lRegels{font-weight:600;color:#c3d3de;margin-top:4px}
 .baan{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:auto 0;padding:14px 0}
 .baan>div{display:grid;justify-items:center;align-content:end;min-width:0;transition:opacity .3s}
-.baan .atleet{width:100%}.baan .atleet:is([data-o=squat],[data-o=pullup]){width:min(88%,25vh)}
-#lJij .atleet{transform:scaleX(-1)}#lJij.leeg .atleet{opacity:.22;filter:grayscale(1)}
-.baan b{font-size:29px;line-height:1.1;font-weight:900;font-stretch:62%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:8px}
+.tegel{position:relative;width:min(100%,27vh);aspect-ratio:3/4;border-radius:28px;overflow:hidden;background:#0b2132;display:grid;place-items:center}
+.tegel video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#lCamIk{transform:scaleX(-1)}
+.tegel .atleet{width:92%}.tegel .atleet:is([data-o=squat],[data-o=pullup]){width:auto;height:82%}
+#lJij .atleet,#anderVak .atleet{transform:scaleX(-1)}#lJij.leeg .atleet{opacity:.22;filter:grayscale(1)}
+.baan b{font-size:29px;line-height:1.1;font-weight:900;font-stretch:62%;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:6px;padding:2px 0 5px}
 .baan span{font-size:15px;color:#c3d3de;font-weight:600}.baan .klaar span{color:var(--limoen)}
 .baan i{width:72px;height:6px;border-radius:9px;background:#ffffff24;margin-top:10px;overflow:hidden}
 .baan i::before{content:"";display:block;height:100%;border-radius:9px;background:var(--limoen);transform:scaleX(var(--v,0));transition:transform .12s}
 #lKies .keuze{--n:3}#lKies .keuze+.keuze{margin-bottom:0}
 #lMeld{font-weight:600;margin:16px 0;min-height:1.45em}
 #lNodig:disabled{opacity:.45}
-.lobbyVoet{display:grid;grid-template-columns:auto 1fr;gap:10px;margin-top:10px}.lobbyVoet .rand{margin:0;min-height:58px}
-.lobbyVoet .mic[hidden]+.rand{grid-column:1/-1}
+.lobbyVoet{display:flex;gap:10px;margin-top:10px}.lobbyVoet .rand{flex:1;margin:0;min-height:58px}
 .mic{width:58px;height:58px;border-radius:99px;background:#ffffff1f;display:grid;place-items:center}
 .mic .streep{display:none}.mic.uit{background:var(--wit);color:var(--nacht)}.mic.uit .streep{display:inline}
 #live .mic{display:none;position:absolute;left:var(--rand);bottom:calc(26px + var(--onder));background:var(--nacht)}
 #live.samen .mic:not([hidden]){display:grid}#live.samen .mic.uit{background:var(--wit)}#live.samen .mic:not([hidden])+#stop{left:calc(var(--rand) + 70px)}
-#live.samen #tegen:not(:empty){margin:0;display:grid;justify-items:end;border-radius:26px;max-width:58vw;overflow-wrap:anywhere;text-align:right}
-#tegen b{font-size:58px;line-height:.9;font-weight:900;font-stretch:62%}#tegen b:empty{display:none}
+/* de ander boven, jij onder */
+#anderVak{display:none}#live.samen #anderVak{display:grid;position:absolute;inset:0 0 50%;width:100%;aspect-ratio:auto;border-radius:0}
+#live.samen #beeld,#live.samen #lijnen{top:50%;height:50%}
+#live.samen::after{content:"";position:absolute;inset:calc(50% - 2px) 0 auto;height:4px;background:var(--limoen)}
+#live.samen .boven{position:static}
+#live.samen #klok{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--limoen);color:var(--nacht);font-size:36px}
+#live.samen #tegen:not(:empty){position:absolute;margin:0;background:none;padding:0;left:22px;bottom:calc(50% + 14px);max-width:calc(100% - 44px);display:grid;text-shadow:0 2px 14px #071827}
+#live.samen #teller{inset:auto auto calc(100px + var(--onder)) 22px;display:block;text-shadow:0 2px 24px #071827}
+#live.samen #teller,#tegen b{font-size:min(40vw,20vh);line-height:.86;font-weight:900;font-stretch:62%;letter-spacing:-.02em}#tegen b:empty{display:none}
+#live.samen #hint{inset:calc(50% + 38px) 20px auto}
+#live.samen #diepte{top:calc(50% + 40px);height:calc(50% - 150px - var(--onder))}
 .veld{display:block;margin-bottom:16px;font-weight:700}.veld input{display:block;width:100%;height:54px;margin-top:6px;border-radius:18px;background:#0718271a;color:var(--nacht);padding:0 18px;font-weight:600}
 #s-duels .rand{margin-top:22px}#s-duels .klein{margin:8px 4px 0}
 #liveDeel textarea{display:block;width:100%;resize:none;background:#fff;color:var(--nacht);border-radius:20px;padding:14px 18px;margin-bottom:10px}
@@ -235,7 +273,7 @@ dialog .keuze{--n:3;background:#0718271a}dialog .keuze::before{background:var(--
 #uitslag.weg{animation:neer .26s ease-in forwards}
 #uitslag.feest{background:var(--limoen);color:var(--nacht)}
 .blad{position:relative;min-height:100%;display:flex;flex-direction:column;max-width:500px;margin:auto;padding:calc(34px + var(--boven)) 20px calc(14px + var(--onder));text-align:center}
-#uKop{word-spacing:.07em;font-size:44px;line-height:.98;font-weight:900;font-stretch:62%;margin:auto 0 8px;overflow-wrap:anywhere}
+#uKop{word-spacing:.07em;font-size:44px;line-height:.98;font-weight:900;font-stretch:62%;margin:auto 0 8px;overflow-wrap:anywhere;text-wrap:balance}
 #uAantal{font-size:min(78vw,40vh,340px);line-height:.8;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 #uTekst{font-size:18px;font-weight:600;margin:-6px 0 0;position:relative;overflow-wrap:anywhere}
 #uAtleet{width:min(100%,400px);margin:-5% 0 auto;align-self:center;position:relative}
@@ -253,6 +291,9 @@ dialog .keuze{--n:3;background:#0718271a}dialog .keuze::before{background:var(--
 @keyframes toast{from{opacity:0;transform:translateY(24px)}}
 #toast button{min-height:46px;font-weight:800}
 @media(max-height:640px){.titel{font-size:42px}.groot{min-height:58px}#meter{margin-bottom:12px}}
+@media(max-height:740px){.lobbyIn{padding-top:calc(14px + var(--boven));padding-bottom:calc(12px + var(--onder))}#lobby .tegel{aspect-ratio:1;width:min(100%,20vh)}#lobby h2{font-size:36px}#lobby .baan{padding:8px 0}#lMeld{margin:10px 0}}
+@media(max-height:600px){#lobby h2{display:none}#lobby .tegel{width:min(100%,17vh)}#lobby .keuze button{min-height:38px}#lMeld{font-size:15px}.baan i{margin-top:5px}}
 @media(max-height:560px){.podium .atleet,.vloer,.bundel{display:none}.podium[data-o] h1{left:0;right:0}.podium{min-height:90px}.podium h1{bottom:auto;top:14%;--f:min(60cqw,100cqh)!important}#uAtleet,#tikAtleet{display:none!important}#live.tik #teller{bottom:0}#s-vandaag{overflow-y:auto}}
 @media(orientation:landscape) and (max-height:520px){#teller{font-size:52vh}#hint{bottom:20px;margin-left:0}#stop{inset:auto 20px 14px auto;width:180px}}
+@media(orientation:landscape) and (max-height:520px){#live.samen #anderVak{inset:0 50% 0 0}#live.samen #beeld,#live.samen #lijnen{top:0;left:50%;width:50%;height:100%}#live.samen::after{inset:0 auto 0 calc(50% - 2px);width:4px;height:auto}#live.samen #klok{top:44px}#live.samen #tegen:not(:empty){bottom:14px}#live.samen #teller{left:calc(50% + 22px);bottom:84px}#live.samen .mic:not([hidden]){left:calc(50% + 20px)}#live.samen #hint{inset:80px 20px auto calc(50% + 20px)}#live.samen #diepte{top:20%;height:40%}}
 @media(prefers-reduced-motion:reduce){*,*::before,::backdrop{animation:none!important;transition:none!important}}
