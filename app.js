@@ -32,7 +32,9 @@ D.profiel = { geboren: '', gewicht: null, soort: '', keer: null, ...D.profiel };
 if (!OEF[D.oef]) D.oef = 'pushup';
 if (typeof D.uitleg !== 'object' || !D.uitleg) D.uitleg = D.uitleg ? { pushup: 1 } : {};
 const oefVan = x => x.o || 'pushup';
-const bewaar = () => { try { localStorage.setItem(SLEUTEL, JSON.stringify(D)); } catch {} };
+D.gewist ??= {};                                 // wat gewist is, zodat een ander toestel het niet terugzet
+const wis = k => { D.gewist[k] = Date.now(); const o = Object.entries(D.gewist).sort((a, b) => b[1] - a[1]).slice(1000); for (const [x] of o) delete D.gewist[x]; };
+const bewaar = () => { try { localStorage.setItem(SLEUTEL, JSON.stringify(D)); } catch {} window.accountGewijzigd?.(); };
 const dag = t => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
 const dagTerug = n => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n).getTime(); };
 const totaal = (d, o) => D.sets.reduce((s, x) => s + (dag(x.t) === d && (!o || oefVan(x) === o) ? x.n : 0), 0);
@@ -269,6 +271,10 @@ function toonProfiel(week) {
 }
 $('pGeboren').max = new Date().toLocaleDateString('sv'); $('pGeboren').min = '1920-01-01';
 $('pGeboren').value = D.profiel.geboren; $('pGewicht').value = D.profiel.gewicht ? String(D.profiel.gewicht).replace('.', ',') : '';
+function vulVelden() {                            // na inloggen of gelijk zetten
+  const zet = (id, v) => { if (document.activeElement !== $(id)) $(id).value = v; };
+  zet('naam', D.naam); zet('pGeboren', D.profiel.geboren || ''); zet('pGewicht', D.profiel.gewicht ? String(D.profiel.gewicht).replace('.', ',') : ''); for (const o of OEFS) zet('doel-' + o, D.doelen[o]);
+}
 $('pGeboren').onchange = () => { D.profiel.geboren = leeftijd($('pGeboren').value) === null ? '' : $('pGeboren').value; bewaar(); toon(); };
 $('pGewicht').oninput = () => { const g = Math.round(parseFloat($('pGewicht').value.replace(',', '.')) * 10) / 10; D.profiel.gewicht = g >= 25 && g <= 300 ? g : null; bewaar(); toon(); };
 $('pGewicht').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
@@ -281,7 +287,7 @@ $('pKeer').onclick = () => {
 $('ringen').onclick = e => { const o = e.target.closest('button')?.dataset.o; if (!o) return; if (OEF[o]) { kijk1 = o; toon(); } (o === 'water' ? $('waterNu') : $('weekKaart')).scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 const drink = ml => { D.water.push({ t: Date.now(), ml }); bewaar(); toon(); };
 $('glas').onclick = () => drink(250); $('fles').onclick = () => drink(500);
-$('waterTerug').onclick = () => { const i = D.water.findLastIndex(x => dag(x.t) === dagTerug(0)); if (i >= 0) { D.water.splice(i, 1); bewaar(); toon(); } };
+$('waterTerug').onclick = () => { const i = D.water.findLastIndex(x => dag(x.t) === dagTerug(0)); if (i >= 0) { const w = D.water.splice(i, 1)[0]; wis('w' + w.t + '-' + w.ml); bewaar(); toon(); } };
 $('maandTerug').onclick = () => { maand--; toon(); }; $('maandVerder').onclick = () => { maand++; toon(); };
 const PM = ['<path d="M6 12h12"/>', '<path d="M6 12h12M12 6v12"/>'].map(p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
 function invullen(o) {
@@ -314,7 +320,7 @@ $('bestand').onchange = async e => {
     const [d, u, soort, aantal, , m, hoe] = regel.split(/[;,]/), t = /^\d{4}-\d\d-\d\d$/.test(d.replace('\ufeff', '')) ? new Date(`${d.replace('\ufeff', '')}T${u}`).getTime() : NaN, n = Math.round(+aantal);
     if (!(t > 0) || !(n > 0 && n < 100000) || !(OEF[soort] || soort === 'water')) continue;
     goed++; const s = sec(t) + soort + n; if (al.has(s)) continue; al.add(s); bij++;
-    if (soort === 'water') D.water.push({ t, ml: n });
+    if (soort === 'water') { delete D.gewist['w' + t + '-' + n]; D.water.push({ t, ml: n }); }
     else D.sets.push({ id: t.toString(36) + bij, t, n, m: MODI.some(x => x[0] === +m) ? +m : 0, ...(soort !== 'pushup' && { o: soort }), ...(hoe === 'neus' && { tik: 1 }), ...(hoe === 'hand' && { hand: 1 }) });
   }
   D.sets.sort((a, b) => a.t - b.t); D.water.sort((a, b) => a.t - b.t); bewaar(); toon();
@@ -324,8 +330,8 @@ let toastKlok;
 $('sets').onclick = e => {
   if (e.target.id === 'meer') { alles = !alles; return toon(); }
   const id = e.target.closest('[data-wis]')?.dataset.wis; if (!id) return;
-  const i = D.sets.findIndex(x => x.id === id), weg = D.sets.splice(i, 1)[0]; bewaar(); toon();
-  meld(`Set van ${weg.n} gewist`, 'Zet terug', () => { D.sets.push(weg); D.sets.sort((a, b) => a.t - b.t); bewaar(); toon(); });
+  const i = D.sets.findIndex(x => x.id === id), weg = D.sets.splice(i, 1)[0]; wis('s' + id); bewaar(); toon();
+  meld(`Set van ${weg.n} gewist`, 'Zet terug', () => { delete D.gewist['s' + id]; D.sets.push(weg); D.sets.sort((a, b) => a.t - b.t); bewaar(); toon(); });
 };
 $('naam').value = D.naam;
 $('naam').oninput = e => { D.naam = e.target.value; bewaar(); };

@@ -92,6 +92,10 @@
       <button class="regel" id="pKeer"><span>Trainen per week</span><em></em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
     </div>
     <div class="keuze drie" id="pSoort" role="group" aria-label="Man of vrouw"></div>
+    <h3>Account</h3>
+    <div class="kaart blok" id="account"><b id="aTitel"></b><p id="aTekst" role="status"></p>
+      <button class="groot" id="aMaak">Account maken</button><button class="rand" id="aLogin">Inloggen</button>
+      <button class="rand" id="aUit">Uitloggen</button><button class="stil" id="aWeg">Account verwijderen</button></div>
     <h3>Wat zou je moeten kunnen</h3>
     <div class="kaart wit" id="schat"></div>
     <h3>Water</h3>
@@ -111,7 +115,7 @@
       <button class="regel" id="importeer"><span>Zet een export terug</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 14v7h14v-7"/></svg></button>
     </div>
     <input type="file" id="bestand" accept=".csv,text/csv" hidden>
-    <p class="klein">Je profiel, je sets en je water staan alleen op dit toestel. Maak af en toe een export, dan heb je een kopie en kun je alles in Power BI of Excel openen.</p>
+    <p class="klein">Zonder account staan je profiel, je sets en je water alleen op dit toestel. Met een account staat er ook een kopie online bij Supabase. Andere gebruikers kunnen die niet zien, de beheerder van de app wel. Maak af en toe een export, dan heb je een kopie en kun je alles in Power BI of Excel openen.</p>
     <p class="klein">De camera kijkt mee om te tellen; het beeld wordt niet opgeslagen of verstuurd. Alleen in een live duel kan de ander je zien en horen. Ook dat wordt niet opgenomen.</p>
   </section>
 </main>
@@ -139,7 +143,7 @@
     <div class="baan een"><div class="atleet" id="iAtleet" aria-hidden="true"></div></div>
     <form id="iForm"><label class="veld"><span>Je naam</span><input id="iNaam" maxlength="20" autocomplete="nickname" enterkeyhint="go" required></label>
       <button class="groot">Doe mee</button><p class="klein">Jullie zien en horen elkaar. Er wordt niets opgenomen. De verbinding wordt gelegd via PeerJS, een openbare dienst.</p></form>
-    <div id="iNa" hidden><button class="groot" id="iWeer">Rematch</button><button class="rand" id="iApp">Zelf trainen met Opdruk</button></div>
+    <div id="iNa" hidden><button class="groot" id="iWeer">Rematch</button><button class="rand" id="iAccount">Account maken</button><button class="stil" id="iApp">Zelf trainen met Opdruk</button></div>
   </div>
 </div>
 
@@ -186,5 +190,6 @@
 <script src="teller.js"></script>
 <script src="app.js"></script>
 <script src="live.js"></script>
+<script src="account.js"></script>
 </body>
 </html>
