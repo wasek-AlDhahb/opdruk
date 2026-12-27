@@ -414,7 +414,8 @@ async function laadModel(meld) {
   let pad = DELEN[0][0];
   try { const u = URL.createObjectURL(new Blob(wasm, { type: 'application/wasm' })); if ((await fetch(u)).ok) pad = u; } catch {}
   model = await PoseLandmarker.createFromOptions({ wasmLoaderPath: 'lib/vision_wasm_internal.js', wasmBinaryPath: pad },
-    { baseOptions: { modelAssetBuffer: new Uint8Array(await new Blob(taak).arrayBuffer()), delegate: 'CPU' }, runningMode: 'VIDEO', numPoses: 1 });
+    { baseOptions: { modelAssetBuffer: new Uint8Array(await new Blob(taak).arrayBuffer()), delegate: 'CPU' }, runningMode: 'VIDEO', numPoses: 1,
+      minPoseDetectionConfidence: .3, minPosePresenceConfidence: .3, minTrackingConfidence: .3 });   // soepel: ook van verder weg of bij weinig licht
   return model;
 }
 
