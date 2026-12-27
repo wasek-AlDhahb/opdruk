@@ -11,7 +11,7 @@ const modusTekst = m => m ? `in ${m === 120 ? '2 minuten' : m + ' seconden'}` : 
 const OEF = {
   pushup: { een: 'push-up', veel: 'push-ups', naam: 'Push-ups', deel: 'armen', rust: 165,
     zoek: 'Ik zie je armen nog niet. Schuif je telefoon iets naar achteren.', staat: 'Ga in push-uphouding, dan begint het', ondiep: 'Dieper zakken, die telt niet',
-    stappen: ['Zet hem rechtop op de grond, met het scherm naar je toe.', 'Ga 1 tot 2 meter ervoor in push-uphouding.', 'Zorg dat je gezicht, schouders en handen in beeld zijn.'] },
+    stappen: ['Zet hem rechtop op de grond, met het scherm naar je toe.', 'Ga 1 tot 2 meter ervandaan in push-uphouding. Van voren of van opzij, allebei kan.', 'Zorg dat je hoofd, schouders en handen in beeld zijn.'] },
   squat: { een: 'squat', veel: 'squats', naam: 'Squats', deel: 'benen', rust: 166,
     zoek: 'Ik zie je benen nog niet. Ga verder naar achteren staan.', staat: 'Ga rechtop staan, dan begint het', ondiep: 'Dieper zakken, die telt niet',
     stappen: ['Zet hem rechtop op de grond, met het scherm naar je toe.', 'Ga 2 tot 3 meter ervoor staan.', 'Zorg dat je hele lichaam in beeld is, ook je voeten.'] },
@@ -393,7 +393,8 @@ function geluidRep(n) {
 }
 
 /* ---------- model laden, met echte voortgang ---------- */
-let model;
+let model;                                       // {kijk(video, ts) -> uitslag of belofte}
+const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const DELEN = [['lib/vision_wasm_internal.wasm', 14665716], ['lib/pose_landmarker_lite.task', 5777746]];
 async function laadModel(meld) {
   if (model) return model;
@@ -405,12 +406,22 @@ async function laadModel(meld) {
     for (;;) { const { done, value } = await rd.read(); if (done) return st; st.push(value); got[i] += value.length; meld(Math.min(99, Math.round((got[0] + got[1]) / alle * 100))); }
   };
   const [{ PoseLandmarker }, wasm, taak] = await Promise.all([import('./lib/vision.mjs'), haal(DELEN[0], 0), haal(DELEN[1], 1)]);
+  const opties = { runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: .3, minPosePresenceConfidence: .3, minTrackingConfidence: .3 };   // soepel: ook van verder weg of bij weinig licht
+  const taakBuf = await new Blob(taak).arrayBuffer();
+  if (!iOS) try { return model = await opDraad(new Blob(wasm, { type: 'application/wasm' }), taakBuf, opties); } catch {}   // lukt dat niet, dan gewoon hier
   let pad = DELEN[0][0];
   try { const u = URL.createObjectURL(new Blob(wasm, { type: 'application/wasm' })); if ((await fetch(u)).ok) pad = u; } catch {}
-  model = await PoseLandmarker.createFromOptions({ wasmLoaderPath: 'lib/vision_wasm_internal.js', wasmBinaryPath: pad },
-    { baseOptions: { modelAssetBuffer: new Uint8Array(await new Blob(taak).arrayBuffer()), delegate: 'CPU' }, runningMode: 'VIDEO', numPoses: 1,
-      minPoseDetectionConfidence: .3, minPosePresenceConfidence: .3, minTrackingConfidence: .3 });   // soepel: ook van verder weg of bij weinig licht
-  return model;
+  const pl = await PoseLandmarker.createFromOptions({ wasmLoaderPath: 'lib/vision_wasm_internal.js', wasmBinaryPath: pad },
+    { baseOptions: { modelAssetBuffer: new Uint8Array(taakBuf), delegate: 'CPU' }, ...opties });
+  return model = { kijk: (v, ts) => pl.detectForVideo(v, ts) };
+}
+async function opDraad(wasm, taak, opties) {
+  if (!window.Worker || !window.createImageBitmap) throw 0;
+  const w = new Worker('denker.js'); let klaar;
+  const antwoord = tijd => new Promise((ja, nee) => { klaar = ja; w.onerror = nee; if (tijd) setTimeout(nee, tijd); });
+  w.onmessage = e => klaar(e.data);
+  try { const a = antwoord(20000); w.postMessage({ wasm, taak, opties, lader: new URL('lib/vision_wasm_internal.js', location.href).href }); if (!(await a).klaar) throw 0; } catch (e) { w.terminate(); throw e; }
+  return { draad: true, kijk: async (v, ts) => { const beeld = await createImageBitmap(v), a = antwoord(); w.postMessage({ beeld, ts }, [beeld]); return (await a).uit; } };
 }
 
 /* ---------- een set ---------- */
@@ -457,10 +468,15 @@ function kijk(s) {
   requestAnimationFrame(() => kijk(s));
   const v = $('beeld'), nu = performance.now();
   if (s.fase === 'loopt' && s.m) { const over = Math.ceil(s.m - (nu - s.t0) / 1000); klokTik(s, over); if (over <= 0) return stop(); }
-  if (v.readyState < 2 || v.currentTime === s.vt || nu - (s.vorig || 0) < 45) return;
+  if (v.readyState < 2 || v.currentTime === s.vt || nu - (s.vorig || 0) < 45 || s.bezig) return;
   s.vt = v.currentTime; s.vorig = nu;
   const ts = laatsteTs = Math.max(laatsteTs + 1, Math.round(nu));
-  let r; try { r = model.detectForVideo(v, ts); } catch { return; }
+  let r; try { r = model.kijk(v, ts); } catch { return; }
+  if (!r?.then) return r && verwerk(s, r, nu);
+  s.bezig = true; r.then(x => { s.bezig = false; if (S === s && x) verwerk(s, x, nu); }, () => { s.bezig = false; });
+}
+function verwerk(s, r, nu) {
+  const v = $('beeld');
   const l = r.landmarks[0], m = Opdruk.meet(l, r.worldLandmarks[0], v.videoWidth / v.videoHeight, s.o), u = s.teller.voeg(m, nu);
   tekenLijnen(v, l, u.klaar, s.o); const I = Opdruk.OEF[s.o], rust = OEF[s.o].rust;
   $('diepte').firstElementChild.style.height = u.hoek ? Math.max(0, Math.min(100, (rust - u.hoek) / (rust - I.laag) * 100)) + '%' : '0';

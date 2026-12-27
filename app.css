@@ -305,6 +305,15 @@ dialog .lijst{background:#0718270f;margin-bottom:18px;max-height:42dvh;overflow:
 @media(max-height:740px){.lobbyIn{padding-top:calc(14px + var(--boven));padding-bottom:calc(12px + var(--onder))}#lobby .tegel{aspect-ratio:1;width:min(100%,20vh)}#lobby h2{font-size:36px}#lobby .baan{padding:8px 0}#lMeld{margin:10px 0}}
 @media(max-height:600px){#lobby h2{display:none}#lobby .tegel{width:min(100%,17vh)}#lobby .keuze button{min-height:38px}#lMeld{font-size:15px}.baan i{margin-top:5px}}
 @media(max-height:560px){.podium .atleet,.vloer,.bundel{display:none}.podium[data-o] h1{left:0;right:0}.podium{min-height:90px}.podium h1{bottom:auto;top:14%;--f:min(60cqw,100cqh)!important}#uAtleet,#tikAtleet{display:none!important}#live.tik #teller{bottom:0}#s-vandaag{overflow-y:auto}}
+/* Staand en alleen: het hele camerabeeld bovenaan, zodat je precies ziet wat de teller ziet (ook je hele lijf van opzij). Het cijfer eronder. */
+@media(orientation:portrait) and (max-width:700px){
+#live:not(.samen):not(.tik) #beeld,#live:not(.samen):not(.tik) #lijnen{object-fit:contain;object-position:top;height:calc(100% - 270px - var(--onder))}
+#live:not(.samen):not(.tik) #teller{inset:auto 0 calc(96px + var(--onder));display:grid;place-items:center;height:174px;font-size:168px;line-height:1;text-shadow:none}
+#live:not(.samen):not(.tik) #diepte{top:calc(90px + var(--boven));bottom:auto;height:min(300px,38vh)}
+#live:not(.samen):not(.tik) #hint{inset:auto 20px calc(284px + var(--onder))}
+}
 @media(orientation:landscape) and (max-height:520px){#teller{font-size:52vh}#hint{bottom:20px;margin-left:0}#stop{inset:auto 20px 14px auto;width:180px}}
+@media(orientation:landscape) and (max-height:520px){#live:not(.samen):not(.tik) #beeld,#live:not(.samen):not(.tik) #lijnen{object-fit:contain;object-position:right}
+#live:not(.samen):not(.tik) #teller{inset:0 0 70px auto;width:calc(100% - 134vh);min-width:200px;font-size:min(46vh,24vw);text-shadow:0 2px 24px #071827}#live:not(.samen):not(.tik) #hint{inset:auto auto 20px 20px;max-width:calc(100% - 260px)}#live:not(.samen):not(.tik) #diepte{right:auto;left:16px}}
 @media(orientation:landscape) and (max-height:520px){#live.samen #anderVak{inset:0 50% 0 0}#live.samen #beeld,#live.samen #lijnen{top:0;left:50%;width:50%;height:100%}#live.samen::after{inset:0 auto 0 calc(50% - 2px);width:4px;height:auto}#live.samen #klok{top:44px}#live.samen #tegen:not(:empty){bottom:14px}#live.samen #teller{left:calc(50% + 22px);bottom:84px}#live.samen .mic:not([hidden]){left:calc(50% + 20px)}#live.samen #hint{inset:80px 20px auto calc(50% + 20px)}#live.samen #diepte{top:20%;height:40%}}
 @media(prefers-reduced-motion:reduce){*,*::before,::backdrop{animation:none!important;transition:none!important}}
