@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <title>Opdruk</title>
 <meta name="claude:search" content="Push-up teller voor je telefoon. De camera telt elke push-up, met een dagdoel, weekoverzicht en records. Je daagt vrienden uit met een link. Er is ook een modus zonder camera, waarbij je het scherm met je neus aantikt. Donkerblauwe sportbaan bij nacht met een 3D-sporter onder een schijnwerper en limoengroene accenten. Ook wel: push-up counter, opdrukken, fitness challenge app.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#071827">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Opdruk">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icoon-180.png">
@@ -16,49 +18,64 @@
 <body>
 
 <main id="thuis">
-  <section class="veld">
-    <header><b>Opdruk</b><claude-share></claude-share></header>
-    <h1><span id="nu">0</span><small>van <span id="doelTekst">30</span> vandaag</small></h1>
-    <div class="toneel"><i class="vloer"></i><i class="bundel"></i><div class="atleet" id="atleet" role="img" aria-label="Sporter die een push-up doet"></div></div>
-    <div id="meter" role="img"><i id="vol"></i></div>
-    <div id="duelKaart" hidden>
-      <h2 id="duelTitel"></h2>
-      <p id="duelUitleg"></p>
-      <button class="tekst" id="duelWeg">Niet nu</button>
+  <section class="scherm" id="s-vandaag">
+    <header><b>Opdruk</b><claude-share></claude-share><div id="stippen" role="img"></div></header>
+    <div class="podium">
+      <i class="vloer"></i><i class="bundel"></i>
+      <h1><span id="nu">0</span><span class="sr"> push-ups vandaag</span></h1>
+      <div class="atleet" id="atleet" role="img" aria-label="Sporter die een push-up doet"></div>
     </div>
-    <div class="keuze" id="modi" role="group" aria-label="Hoe lang"></div>
-    <button class="groot" id="startCamera">Start</button>
-    <button class="rand" id="startTik">Zonder camera: tik met je neus</button>
-    <p class="klein" id="uitleg">Zet je telefoon rechtop op de grond, 1 tot 2 meter voor je. Je gezicht, schouders en handen moeten in beeld zijn. Er wordt geen video opgeslagen of verstuurd.</p>
+    <div class="onder">
+      <div class="stand"><span id="nog"></span><span><b id="van">0</b> van <span id="doelTekst">30</span></span></div>
+      <div id="meter" role="img"><i id="vol"></i></div>
+      <div id="duelKaart" hidden>
+        <div><h2 id="duelTitel"></h2><p id="duelUitleg"></p></div>
+        <button id="duelWeg" aria-label="Uitdaging sluiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="keuze" id="modi" role="group" aria-label="Hoe lang"></div>
+      <button class="groot" id="startCamera">Start</button>
+      <div class="twee"><button class="stil" id="startTik">Zonder camera</button><button class="stil" id="hulp">Hoe werkt het</button></div>
+    </div>
   </section>
 
-  <section class="wit">
-    <h2>Deze week</h2>
-    <div id="week"></div>
+  <section class="scherm" id="s-voortgang" hidden>
+    <h2 class="titel">Voortgang</h2>
+    <div class="kaart wit">
+      <div class="kaartkop"><b id="weekTotaal">0</b><span id="weekTekst"></span></div>
+      <div id="week"></div>
+    </div>
     <div class="cijfers" id="cijfers"></div>
-  </section>
-
-  <section>
-    <h2>Duels</h2>
-    <div id="duels"></div>
-  </section>
-
-  <section>
-    <h2>Sets</h2>
+    <h3>Records</h3>
+    <div class="lijst" id="records"></div>
+    <h3>Sets</h3>
     <div id="sets"></div>
   </section>
 
-  <section>
-    <h2>Instellingen</h2>
-    <label for="naam">Je naam in duels</label>
-    <input id="naam" maxlength="20" autocomplete="nickname" placeholder="Naam">
-    <label for="doel">Dagdoel</label>
-    <input id="doel" type="number" inputmode="numeric" min="1" max="2000">
-    <label for="geluid">Bij elke push-up</label>
-    <select id="geluid"><option value="piep">Piep</option><option value="stem">Stem telt mee</option><option value="uit">Geen geluid</option></select>
-    <p class="klein" id="installeer" hidden>Als app op je iPhone: open deze pagina in Safari, tik op Deel en kies Zet op beginscherm.</p>
+  <section class="scherm" id="s-duels" hidden>
+    <h2 class="titel">Duels</h2>
+    <div class="tussen" id="tussen"><div><b id="wGewonnen">0</b><span>gewonnen</span></div><div><b id="wVerloren">0</b><span>verloren</span></div></div>
+    <div id="duels"></div>
+    <button class="groot" id="nieuwDuel">Daag iemand uit</button>
+  </section>
+
+  <section class="scherm" id="s-jij" hidden>
+    <h2 class="titel">Jij</h2>
+    <div class="lijst">
+      <label class="regel" for="naam"><span>Naam in duels</span><input id="naam" maxlength="20" autocomplete="nickname" placeholder="Vul in" enterkeyhint="done"></label>
+      <div class="regel"><label for="doel">Dagdoel</label><span class="stap"><button id="min" aria-label="Doel lager"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button><input id="doel" type="number" inputmode="numeric" min="1" max="2000"><button id="plus" aria-label="Doel hoger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button></span></div>
+    </div>
+    <h3>Geluid bij elke push-up</h3>
+    <div class="keuze drie" id="geluid" role="group" aria-label="Geluid bij elke push-up"></div>
+    <h3>App</h3>
+    <div class="lijst">
+      <button class="regel" id="installeer"><span>Zet op je beginscherm</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button class="regel" id="hulp2"><span>Zo zet je je telefoon neer</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+    <p class="klein">Je sets staan alleen op dit toestel. De camera kijkt mee om te tellen; er wordt niets opgeslagen of verstuurd.</p>
   </section>
 </main>
+
+<nav id="balk" aria-label="Schermen"><i></i><button data-tab="vandaag"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Vandaag</span></button><button data-tab="voortgang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg><span>Voortgang</span></button><button data-tab="duels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4 4-4-4 4-4"/></svg><span>Duels</span></button><button data-tab="jij"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-3.8 3.700-5.500 7.500-5.500s6.700 1.700 7.500 5.500"/></svg><span>Jij</span></button></nav>
 
 <div id="live" hidden>
   <video id="beeld" playsinline muted></video>
@@ -85,9 +102,11 @@
       <button class="groot" id="kopieer">Kopieer</button>
     </div>
     <button class="rand" id="uNog">Nog een set</button>
-    <button class="tekst" id="uKlaar">Klaar</button>
+    <button class="stil" id="uKlaar">Klaar</button>
   </div>
 </div>
+
+<dialog id="vel"><div class="greep"></div><div id="velIn"></div></dialog>
 
 <div id="toast" role="status" hidden><span></span><button>Zet terug</button></div>
 

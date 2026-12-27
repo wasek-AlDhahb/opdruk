@@ -6,7 +6,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 const CLAUDE_LINK = 'https://claude.ai/artifact/7AX28GbDemYtQNNh5g3ECi';
 const inClaude = !!window.claude;
 const SLEUTEL = 'opdruk1';
-const MODI = [[0, 'Vrij'], [30, '30 s'], [60, '60 s'], [120, '2 min']];
+const MODI = [[0, 'Vrij'], [30, '30 s'], [60, '60 s'], [120, '2 min']], GELUID = [['piep', 'Piep'], ['stem', 'Stem telt'], ['uit', 'Uit']];
 const modusTekst = m => m ? `in ${m === 120 ? '2 minuten' : m + ' seconden'}` : 'zonder tijdslimiet';
 
 /* ---------- opslag ---------- */
@@ -18,6 +18,52 @@ const dagTerug = n => { const d = new Date(); return new Date(d.getFullYear(), d
 const totaal = d => D.sets.reduce((s, x) => s + (dag(x.t) === d ? x.n : 0), 0);
 const record = m => D.sets.reduce((s, x) => x.m === m ? Math.max(s, x.n) : s, 0);
 
+/* ---------- schermen, paneel, keuzebalk ---------- */
+const TABS = ['vandaag', 'voortgang', 'duels', 'jij'];
+let tab = 'vandaag';
+function naar(t) {
+  if (t === tab) { $('s-' + t).scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  const van = TABS.indexOf(tab), i = TABS.indexOf(t); tab = t;
+  for (const x of TABS) $('s-' + x).hidden = x !== t;
+  $('s-' + t).style.setProperty('--van', i > van ? '28px' : '-28px'); $('s-' + t).scrollTop = 0;
+  zetBalk(); toon();
+}
+function zetBalk() { $('balk').style.setProperty('--i', TABS.indexOf(tab)); for (const b of $('balk').querySelectorAll('button')) b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }
+$('balk').onclick = e => { const b = e.target.closest('button'); if (b) naar(b.dataset.tab); };
+/* Knoppen blijven staan, zodat het witte vlak ertussen kan schuiven. */
+function keuze(el, opties, waarde, kies) {
+  if (!el.firstChild) { el.innerHTML = opties.map(([w, t]) => `<button data-w="${w}">${t}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (b) kies(opties[[...el.children].indexOf(b)][0]); }; }
+  const i = opties.findIndex(x => x[0] === waarde); el.style.setProperty('--i', i);
+  [...el.children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+}
+const vel = $('vel');
+function open(html, acties = {}) {
+  $('velIn').innerHTML = html; vel.classList.remove('weg'); vel.style.transform = '';
+  const h = $('velIn').querySelector('h2'); if (h) { h.tabIndex = -1; h.id = 'velKop'; vel.setAttribute('aria-labelledby', 'velKop'); }
+  for (const [id, f] of Object.entries(acties)) $(id).onclick = f;
+  if (!vel.open) vel.showModal(); h?.focus({ preventScroll: true }); vel.scrollTop = 0;
+}
+let velKlok;
+function dicht(meteen) {
+  if (!vel.open) return; clearTimeout(velKlok);
+  if (meteen || matchMedia('(prefers-reduced-motion: reduce)').matches) { vel.classList.remove('weg'); return vel.close(); }
+  vel.classList.add('weg'); velKlok = setTimeout(() => { vel.classList.remove('weg'); vel.style.transform = ''; vel.close(); }, 230);
+}
+vel.addEventListener('cancel', e => { e.preventDefault(); dicht(); });
+vel.addEventListener('click', e => { if (e.target === vel && e.clientY < vel.getBoundingClientRect().top) dicht(); });
+{ const g = vel.querySelector('.greep'); let y0 = null;
+  g.onpointerdown = e => { y0 = e.clientY; g.setPointerCapture(e.pointerId); };
+  g.onpointermove = e => { if (y0 !== null) vel.style.transform = `translateY(${Math.max(0, e.clientY - y0)}px)`; };
+  g.onpointerup = g.onpointercancel = e => { if (y0 === null) return; const d = e.clientY - y0; y0 = null; if (d > 70) dicht(true); vel.style.transform = ''; }; }
+const kaal = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Laat een getal naar zijn nieuwe waarde lopen. */
+function tel(el, naarN) {
+  const van = +el.textContent || 0, t0 = performance.now(); el.doel = naarN;
+  if (kaal || van === naarN || document.hidden) { el.textContent = naarN; return; }
+  const stap = nu => { if (el.doel !== naarN) return; const f = Math.min(1, (nu - t0) / 650); el.textContent = Math.round(van + (naarN - van) * (1 - (1 - f) ** 3)); if (f < 1) requestAnimationFrame(stap); };
+  requestAnimationFrame(stap);
+}
+
 /* ---------- sporter: 10 beelden naast elkaar, van gestrekt (0) naar beneden (9) ---------- */
 const rustig = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const zetBeeld = (el, i) => { if (el.i !== i) { el.i = i; el.style.backgroundPositionX = i / 9 * 100 + '%'; } };
@@ -25,7 +71,7 @@ const zetBeeld = (el, i) => { if (el.i !== i) { el.i = i; el.style.backgroundPos
 const beeldOp = f => Math.round((f < .5 ? f * 2 : 2 - f * 2) * 9);
 function beweeg(t) {
   if (!document.hidden) {
-    if ($('live').hidden && $('uitslag').hidden) { const c = (t / 1900) % 1; zetBeeld($('atleet'), beeldOp(Math.max(0, (c - .22) / .78))); }
+    if (tab === 'vandaag' && $('live').hidden && $('uitslag').hidden) { const c = (t / 1900) % 1; zetBeeld($('atleet'), beeldOp(Math.max(0, (c - .22) / .78))); }
     const nu = performance.now();
     for (const el of [$('tikAtleet'), $('uAtleet')]) if (el.van) { const f = (nu - el.van) / 520; if (f >= 1) { el.van = el.keer-- > 1 ? nu : 0; zetBeeld(el, 0); } else zetBeeld(el, beeldOp(f)); }
   }
@@ -56,7 +102,7 @@ function duelLink(m, n) {
   const basis = inClaude && CLAUDE_LINK ? CLAUDE_LINK : location.href.split('#')[0];
   return `${basis}#duel-${m}-${n}-${naamCode(D.naam || 'Een vriend')}`;
 }
-function pakDuel() { const d = leesDuel(); if (d) { duel = d; D.modus = d.m; toon(); scrollTo(0, 0); } }
+function pakDuel() { const d = leesDuel(); if (d) { duel = d; D.modus = d.m; naar('vandaag'); toon(); } }
 addEventListener('hashchange', pakDuel);
 function sluitDuel() { duel = null; try { history.replaceState(null, '', location.pathname + location.search); } catch { } toon(); }
 $('duelWeg').onclick = sluitDuel;
@@ -66,40 +112,71 @@ const wanneer = t => { const d = dag(t), u = new Date(t).toLocaleTimeString('nl-
   return (d === dagTerug(0) ? 'Vandaag' : d === dagTerug(1) ? 'Gisteren' : new Date(t).toLocaleDateString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short' })) + ' ' + u; };
 let alles = false;
 function toon() {
-  const n = totaal(dagTerug(0));
-  $('nu').textContent = n; document.querySelector('h1').dataset.l = Math.min(4, String(n).length); $('doelTekst').textContent = D.doel;
+  const n = totaal(dagTerug(0)), hoog = record(D.modus);
+  tel($('nu'), n); document.querySelector('h1').dataset.l = Math.min(4, String(n).length); $('doelTekst').textContent = D.doel; $('van').textContent = n;
+  $('nog').textContent = n >= D.doel ? 'Doel gehaald' : n ? `Nog ${D.doel - n}` : 'Vandaag';
   $('vol').style.width = Math.min(100, n / D.doel * 100) + '%';
   $('meter').setAttribute('aria-label', `${n} van ${D.doel} push-ups vandaag`);
-  $('duelKaart').hidden = !duel;
-  if (duel) { $('duelTitel').textContent = `${duel.van} deed er ${duel.n}`; $('duelUitleg').textContent = `Doe er meer, ${modusTekst(duel.m)}.`; }
-  $('modi').hidden = !!duel;
-  $('modi').innerHTML = MODI.map(([m, t]) => `<button data-m="${m}" aria-pressed="${m === D.modus}">${t}</button>`).join('');
+  $('duelKaart').hidden = !duel; $('modi').hidden = !!duel;
+  if (duel) { $('duelTitel').textContent = `${duel.van} deed er ${duel.n}`; $('duelUitleg').textContent = `Doe er meer, ${modusTekst(duel.m)}`; }
+  keuze($('modi'), MODI, D.modus, m => { D.modus = m; bewaar(); toon(); });
+  keuze($('geluid'), GELUID, D.geluid, g => { D.geluid = g; bewaar(); wekGeluid(); geluidRep(1); toon(); });
   const dagen = [6, 5, 4, 3, 2, 1, 0].map(i => ({ d: dagTerug(i), n: totaal(dagTerug(i)), nu: !i })), top = Math.max(D.doel, ...dagen.map(x => x.n));
-  $('week').innerHTML = dagen.map(x => `<div class="${x.nu ? 'nu' : ''}"><b>${x.n || ''}</b><i class="${x.n ? x.n >= D.doel ? 'gehaald' : '' : 'leeg'}" style="height:${Math.round(x.n / top * 128)}px"></i><span>${new Date(x.d).toLocaleDateString('nl-NL', { weekday: 'short' })}</span></div>`).join('');
-  let reeks = 0; for (let i = totaal(dagTerug(0)) ? 0 : 1; totaal(dagTerug(i)); i++) reeks++;
-  $('cijfers').innerHTML = [[record(D.modus), D.modus ? 'record ' + modusTekst(D.modus) : 'record vrij'], [reeks, reeks === 1 ? 'dag op rij' : 'dagen op rij'], [D.sets.reduce((s, x) => s + x.n, 0), 'in totaal']]
-    .map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
-  $('duels').innerHTML = D.duels.length ? [...D.duels].reverse().slice(0, 20).map(d => `<div class="rij"><b>${+d.mijn}</b><span>${d.mijn > d.hun ? 'Gewonnen van' : d.mijn < d.hun ? 'Verloren van' : 'Gelijk met'} ${esc(d.van)} (${+d.hun})<small>${wanneer(d.t)}, ${modusTekst(d.m)}</small></span></div>`).join('')
-    : '<p class="leegte">Doe een set en stuur je score als link. Je vriend opent hem, doet zijn set en stuurt zijn score terug.</p>';
-  const s = [...D.sets].reverse();
-  $('sets').innerHTML = s.length ? (alles ? s : s.slice(0, 5)).map(x => `<div class="rij"><b>${+x.n}</b><span>${wanneer(x.t)}<small>${x.m ? modusTekst(x.m) : 'vrij'}${x.tik ? ', met neus' : ''}</small></span><button data-wis="${esc(x.id)}">Wis</button></div>`).join('') + (s.length > 5 ? `<button class="tekst" id="meer">${alles ? 'Toon minder' : `Toon alle ${s.length}`}</button>` : '')
-    : '<p class="leegte">Je eerste set komt hier te staan.</p>';
+  $('stippen').innerHTML = dagen.map(x => `<i class="${x.n >= D.doel ? 'vol' : x.n ? 'deels' : ''}"></i>`).join('');
+  const gehaald = dagen.filter(x => x.n >= D.doel).length;
+  $('stippen').setAttribute('aria-label', `Doel gehaald op ${gehaald} van de laatste 7 dagen`);
+  if (tab === 'voortgang') {
+    $('weekTotaal').textContent = dagen.reduce((s, x) => s + x.n, 0); $('weekTekst').textContent = 'in 7 dagen';
+    $('week').innerHTML = `<hr style="--h:${Math.round(D.doel / top * 124)}px">` + dagen.map((x, k) => `<div class="${x.nu ? 'nu' : ''}"><b>${x.n || ''}</b><i class="${x.n ? x.n >= D.doel ? 'gehaald' : '' : 'leeg'}" style="--k:${k};height:${Math.round(x.n / top * 124)}px"></i><span>${new Date(x.d).toLocaleDateString('nl-NL', { weekday: 'short' })}</span></div>`).join('');
+    let reeks = 0; for (let i = totaal(dagTerug(0)) ? 0 : 1; totaal(dagTerug(i)); i++) reeks++;
+    $('cijfers').innerHTML = [[reeks, reeks === 1 ? 'dag op rij' : 'dagen op rij'], [D.sets.reduce((s, x) => s + x.n, 0), 'in totaal']].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
+    $('records').innerHTML = MODI.map(([m]) => `<div class="regel"><span>${m ? (m === 120 ? '2 minuten' : m + ' seconden') : 'Vrij'}</span><b>${record(m) || '–'}</b></div>`).join('');
+    const s = [...D.sets].reverse();
+    $('sets').innerHTML = s.length ? '<div class="lijst">' + (alles ? s : s.slice(0, 5)).map(x => `<div class="rij"><b>${+x.n}</b><span>${wanneer(x.t)}<small>${x.m ? modusTekst(x.m) : 'vrij'}${x.tik ? ', zonder camera' : ''}</small></span><button data-wis="${esc(x.id)}" aria-label="Wis set van ${+x.n}"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7"/></svg></button></div>`).join('') + '</div>' + (s.length > 5 ? `<button class="meer" id="meer">${alles ? 'Toon minder' : `Toon alle ${s.length}`}</button>` : '')
+      : '<div class="leegte"><b>Nog geen sets</b>Je eerste set komt hier te staan.</div>';
+  }
+  if (tab === 'duels') {
+    $('tussen').hidden = !D.duels.length;
+    $('wGewonnen').textContent = D.duels.filter(d => d.mijn > d.hun).length; $('wVerloren').textContent = D.duels.filter(d => d.mijn < d.hun).length;
+    $('duels').innerHTML = D.duels.length ? '<div class="lijst">' + [...D.duels].reverse().slice(0, 20).map(d => `<div class="rij"><b>${+d.mijn}</b><span>${d.mijn > d.hun ? 'Gewonnen van' : d.mijn < d.hun ? 'Verloren van' : 'Gelijk met'} ${esc(d.van)}<small>${esc(d.van)} deed er ${+d.hun}, ${modusTekst(d.m)}</small></span></div>`).join('') + '</div>'
+      : '<div class="leegte"><b>Nog geen duels</b>Doe een set en stuur je score als link. Je vriend opent hem, doet ook een set en stuurt een score terug.</div>';
+  }
 }
-$('modi').onclick = e => { const b = e.target.closest('button'); if (!b) return; D.modus = +b.dataset.m; bewaar(); toon(); document.querySelector(`[data-m="${D.modus}"]`).focus(); };
 let toastKlok;
 $('sets').onclick = e => {
   if (e.target.id === 'meer') { alles = !alles; return toon(); }
-  const id = e.target.dataset.wis; if (!id) return;
+  const id = e.target.closest('[data-wis]')?.dataset.wis; if (!id) return;
   const i = D.sets.findIndex(x => x.id === id), weg = D.sets.splice(i, 1)[0]; bewaar(); toon();
   const T = $('toast'); T.firstElementChild.textContent = `Set van ${weg.n} gewist`; T.hidden = false;
   T.lastElementChild.onclick = () => { D.sets.push(weg); D.sets.sort((a, b) => a.t - b.t); bewaar(); toon(); T.hidden = true; };
   clearTimeout(toastKlok); toastKlok = setTimeout(() => T.hidden = true, 6000);
 };
-$('naam').value = D.naam; $('doel').value = D.doel; $('geluid').value = D.geluid;
+$('naam').value = D.naam; $('doel').value = D.doel;
 $('naam').oninput = e => { D.naam = e.target.value; bewaar(); };
 $('doel').oninput = e => { const v = Math.round(+e.target.value); if (v > 0 && v <= 2000) { D.doel = v; bewaar(); toon(); } };
 $('doel').onblur = e => { e.target.value = D.doel; };
-$('geluid').onchange = e => { D.geluid = e.target.value; bewaar(); wekGeluid(); geluidRep(1); };
+const stapDoel = d => { D.doel = Math.max(5, Math.min(2000, (d > 0 ? Math.floor(D.doel / 5) : Math.ceil(D.doel / 5)) * 5 + d)); $('doel').value = D.doel; bewaar(); toon(); };
+$('min').onclick = () => stapDoel(-5); $('plus').onclick = () => stapDoel(5);
+$('naam').onkeydown = $('doel').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+
+/* ---------- panelen ---------- */
+const TELEFOON = '<svg viewBox="0 0 42 74"><path fill="#071827" d="M9 1h24a8 8 0 0 1 8 8v56a8 8 0 0 1-8 8H9a8 8 0 0 1-8-8V9a8 8 0 0 1 8-8z"/><path fill="#d4ff00" d="M10 6h22a4 4 0 0 1 4 4v54a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z"/></svg>';
+function uitleg(start) {
+  open(`<h2>Zet je telefoon neer</h2><div class="opstel"><div class="atleet"></div>${TELEFOON}</div>
+    <ol class="stappen"><li>Zet hem rechtop op de grond, met het scherm naar je toe.</li><li>Ga 1 tot 2 meter ervoor in push-uphouding.</li><li>Zorg dat je gezicht, schouders en handen in beeld zijn.</li></ol>
+    <button class="groot" id="velStart">${start ? 'Start' : 'Begrepen'}</button><p class="klein">Er wordt geen video opgeslagen of verstuurd.</p>`,
+    { velStart: () => { D.uitleg = 1; bewaar(); dicht(start); if (start) begin(false); } });
+}
+const fout = tekst => open(`<h2>De camera start niet</h2><p>${tekst}</p><button class="groot" id="velWeer">Probeer opnieuw</button><button class="stil" id="velTik">Zonder camera</button>`,
+  { velWeer: () => { dicht(true); begin(false); }, velTik: () => { dicht(true); begin(true); } });
+$('hulp').onclick = $('hulp2').onclick = () => uitleg(false);
+$('nieuwDuel').onclick = () => {
+  let m = D.modus || 30;
+  open(`<h2>Daag iemand uit</h2><p>Doe eerst zelf een set. Daarna stuur je je score als link.</p><div class="keuze" id="velModi" role="group" aria-label="Hoe lang"></div><button class="groot" id="velGa">Start je set</button><button class="stil" id="velTik">Zonder camera</button>`,
+    { velGa: () => ga(false), velTik: () => ga(true) });
+  const zet = () => keuze($('velModi'), MODI.slice(1), m, x => { m = x; zet(); }); zet();
+  const ga = tik => { dicht(true); if (duel) sluitDuel(); D.modus = m; bewaar(); naar('vandaag'); begin(tik); };
+};
 
 /* ---------- geluid ---------- */
 let ac;
@@ -148,7 +225,6 @@ async function begin(tik) {
   $('live').hidden = false; $('live').classList.toggle('tik', tik);
   $('teller').textContent = ''; $('klok').textContent = s.m ? mmss(s.m) : ''; $('stop').textContent = 'Stop';
   $('tegen').textContent = s.duel ? `${s.duel.van}: ${s.duel.n}` : '';
-  document.body.style.overflow = 'hidden';
   navigator.wakeLock?.request('screen').then(l => { if (S === s) s.slot = l; else l.release(); }).catch(() => {});
   if (tik) { s.fase = 'klaar'; $('teller').textContent = '0'; hint('Leg je telefoon onder je gezicht. Tik bij elke push-up met je neus op het scherm.'); return; }
   hint('Camera starten');
@@ -163,11 +239,10 @@ async function begin(tik) {
     s.fase = 'zoek'; kijk(s);
   } catch (e) {
     if (S !== s) return;
-    ruimOp(); $('uitleg').textContent = e.name === 'NotFoundError' ? 'Er is geen camera gevonden. Gebruik de neusmodus.'
-      : e.name === 'NotAllowedError' ? (inClaude ? 'De camera is hier niet beschikbaar. In de Claude-app werkt hij niet: open deze pagina in Safari of Chrome. Gaf je net toestemming, tik dan nog eens op Start. De neusmodus werkt overal.' : 'De camera is geblokkeerd. Sta hem toe in de instellingen van je browser, of gebruik de neusmodus.')
+    ruimOp(); fout(e.name === 'NotFoundError' ? 'Er is geen camera gevonden. Zonder camera tel je door met je neus op het scherm te tikken.'
+      : e.name === 'NotAllowedError' ? (inClaude ? 'De camera is hier niet beschikbaar. In de Claude-app werkt hij niet: open deze pagina in Safari of Chrome. Gaf je net toestemming, tik dan nog eens op Start. Zonder camera kan overal.' : 'De camera is geblokkeerd. Sta hem toe in de instellingen van je browser.')
       : e.name === 'NotReadableError' ? 'Een andere app gebruikt de camera. Sluit die en probeer het opnieuw.'
-      : 'De teller kon niet laden. Controleer je internet en probeer het opnieuw.';
-    $('uitleg').scrollIntoView({ block: 'center' });
+      : 'De teller kon niet laden. Controleer je internet en probeer het opnieuw.');
   }
 }
 function teltMee(s, t) {
@@ -220,7 +295,7 @@ $('live').addEventListener('pointerdown', e => {
 function ruimOp() {
   const s = S; S = null; if (!s) return;
   clearInterval(s.iv); s.stroom?.getTracks().forEach(t => t.stop()); $('beeld').srcObject = null; s.slot?.release?.().catch?.(() => {});
-  $('live').hidden = true; document.body.style.overflow = '';
+  $('live').hidden = true;
 }
 function stop() {
   const s = S; if (!s) return; ruimOp();
@@ -233,7 +308,7 @@ function stop() {
     kop = s.n > d.n ? `Je wint van ${d.van}` : s.n < d.n ? `${d.van} wint` : `Gelijk met ${d.van}`; tekst += `, ${d.van} deed er ${d.n}`;
   }
   bewaar(); U = { m: s.m, n: s.n, duel: s.duel }; if (s.duel) sluitDuel(); else toon();
-  $('uKop').textContent = kop; $('uAantal').textContent = s.n; $('uTekst').textContent = tekst;
+  $('uKop').textContent = kop; $('uAantal').textContent = 0; tel($('uAantal'), s.n); $('uTekst').textContent = tekst;
   $('uDaag').textContent = s.duel ? 'Stuur je score terug' : 'Daag een vriend uit'; $('uDaag').hidden = false; $('deel').hidden = true;
   $('uitslag').hidden = false; $('uitslag').scrollTop = 0; piep(1320, .4); druk($('uAtleet'), 3);
   const feest = s.duel ? s.n > s.duel.n : s.n > vorigRecord; $('uitslag').classList.toggle('feest', feest); if (feest) snippers();
@@ -246,9 +321,9 @@ $('uDaag').onclick = async () => {
   $('deelTekst').value = tekst + '\n' + link; $('deel').hidden = false; $('uDaag').hidden = true; $('kopieer').textContent = 'Kopieer';
 };
 $('kopieer').onclick = async () => { try { await navigator.clipboard.writeText($('deelTekst').value); $('kopieer').textContent = 'Gekopieerd'; } catch { $('deelTekst').select(); $('kopieer').textContent = 'Kopieer de tekst hierboven zelf'; } };
-$('uKlaar').onclick = () => { $('uitslag').hidden = true; scrollTo(0, 0); };
+$('uKlaar').onclick = () => { const u = $('uitslag'), k = () => { u.hidden = true; u.classList.remove('weg'); }; if (kaal) return k(); u.classList.add('weg'); setTimeout(k, 250); };
 $('uNog').onclick = () => { $('uitslag').hidden = true; begin(!!D.sets.at(-1)?.tik); };
-$('startCamera').onclick = () => begin(false);
+$('startCamera').onclick = () => D.uitleg ? begin(false) : uitleg(true);
 $('startTik').onclick = () => begin(true);
 $('stop').onclick = stop;
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (S && S.fase !== 'laden') stop(); } else toon(); });
@@ -256,6 +331,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 /* ---------- installeren ---------- */
 const alsApp = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 $('installeer').hidden = inClaude || alsApp;
-if (!inClaude && 'serviceWorker' in navigator && self === top) navigator.serviceWorker.register('sw.js').catch(() => {});
-toon(); pakDuel();
+let vraag; addEventListener('beforeinstallprompt', e => { e.preventDefault(); vraag = e; });
+$('installeer').onclick = () => {
+  if (vraag) { vraag.prompt(); vraag = null; return; }
+  open(`<h2>Zet op je beginscherm</h2><p>Dan opent Opdruk als app, zonder de balken van je browser.</p><ol class="stappen"><li><span>Open deze pagina in Safari en tik op Deel <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M8 10H5v11h14V10h-3"/></svg></span></li><li>Kies Zet op beginscherm.</li><li>Open Opdruk voortaan via het icoon.</li></ol><button class="groot" id="velOk">Begrepen</button>`, { velOk: () => dicht() });
+};
+if (!inClaude && 'serviceWorker' in navigator && self === top) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !S && $('uitslag').hidden && !vel.open) location.reload(); });
+}
+zetBalk(); toon(); pakDuel();
 }

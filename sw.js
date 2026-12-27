@@ -1,7 +1,7 @@
 /* Bewaart de app op het toestel. Verhoog VERSIE bij elke wijziging. */
-const VERSIE = 'opdruk-3';
+const VERSIE = 'opdruk-4';
 const KERN = ['./', 'app.css', 'app.js', 'teller.js', 'manifest.webmanifest', 'icoon-180.png', 'sporter.webp', 'baan.webp', 'fonts/archivo.woff2'];
-self.addEventListener('install', e => e.waitUntil(caches.open(VERSIE).then(c => c.addAll(KERN)).then(() => self.skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(caches.open(VERSIE).then(c => c.addAll(KERN.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('opdruk-') && x !== VERSIE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
