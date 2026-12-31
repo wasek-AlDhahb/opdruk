@@ -204,7 +204,7 @@ function toonDashboard(week) {
   $('cijfers').innerHTML = [[reeks, reeks === 1 ? 'dag op rij' : 'dagen op rij'], [getal(D.sets.reduce((s, x) => s + (oefVan(x) === kijk1 ? x.n : 0), 0)), `${OEF[kijk1].veel} in totaal`]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
 
   balken($('waterWeek'), week, water, D.doelen.water, 76, liter);
-  $('waterNu').textContent = liter(W); $('waterTekst').textContent = `van ${liter(D.doelen.water)} liter water vandaag`; $('waterTerug').disabled = !W;
+  $('waterNu').textContent = liter(W); $('waterTekst').textContent = `van ${liter(D.doelen.water)} liter water vandaag`; waterBalk(W);
 
   $('recordKop').textContent = `Records ${OEF[kijk1].veel}`;
   $('records').innerHTML = MODI.map(([m]) => `<div class="regel"><span>${m ? (m === 120 ? '2 minuten' : m + ' seconden') : 'Vrij'}</span><b>${record(m, kijk1) || '–'}</b></div>`).join('');
@@ -279,9 +279,35 @@ $('pKeer').onclick = () => {
   const zet = d => { n = Math.max(0, Math.min(7, n + d)); $('velN').value = n; }; zet(0);
 };
 $('ringen').onclick = e => { const o = e.target.closest('button')?.dataset.o; if (!o) return; if (OEF[o]) { kijk1 = o; toon(); } (o === 'water' ? $('waterNu') : $('weekKaart')).scrollIntoView({ behavior: 'smooth', block: 'center' }); };
-const drink = ml => { D.water.push({ t: Date.now(), ml }); bewaar(); toon(); };
-$('glas').onclick = () => drink(250); $('fles').onclick = () => drink(500);
-$('waterTerug').onclick = () => { const i = D.water.findLastIndex(x => dag(x.t) === dagTerug(0)); if (i >= 0) { D.water.splice(i, 1); bewaar(); toon(); } };
+/* Watermeter: schuif naar het totaal van vandaag. De knop klikt vast op elke 100 ml; pas bij loslaten wordt het bewaard. */
+const STAP = 100;
+function zetWater(v) {
+  const nu = dagTerug(0); let te = water(nu) - v;
+  if (te < 0) D.water.push({ t: Date.now(), ml: -te });
+  while (te > 0) { const i = D.water.findLastIndex(x => dag(x.t) === nu); if (i < 0) break; const [x] = D.water.splice(i, 1); if (x.ml > te) D.water.push({ t: x.t, ml: x.ml - te }); te -= x.ml; }
+  D.water.sort((a, b) => a.t - b.t); bewaar(); toon();
+}
+/* Eén schuifbalk: laat(v) tijdens het schuiven, klaar(v) bij loslaten. Omhoog of omlaag vegen blijft gewoon scrollen. */
+function schuifbalk(el, inp, laat, klaar) {
+  let v = 0, begin = 0; const grens = () => [+inp.min, +inp.max];
+  const toonV = n => { const [l, h] = grens(); v = n; inp.value = n; inp.setAttribute('aria-valuetext', `${liter(n)} liter`); el.style.setProperty('--p', Math.min(1, (n - l) / (h - l))); };
+  const op = e => { const [l, h] = grens(), r = el.getBoundingClientRect(), n = Math.max(l, Math.min(h, Math.round((l + (e.clientX - r.left) / r.width * (h - l)) / STAP) * STAP)); if (n !== v) { toonV(n); navigator.vibrate?.(8); laat(n); } };
+  let van = null;                                  // eerst zien of het schuiven is of scrollen
+  const vast = () => el.classList.contains('vast'), los = () => { van = null; el.classList.remove('vast'); };
+  el.onpointerdown = e => { begin = v; van = e; if (e.pointerType === 'mouse') { el.classList.add('vast'); op(e); } el.setPointerCapture(e.pointerId); };
+  el.onpointermove = e => { if (!van) return; if (!vast()) { const dx = Math.abs(e.clientX - van.clientX), dy = Math.abs(e.clientY - van.clientY); if (dy > 8 && dy > dx) return los(); if (dx < 5) return; el.classList.add('vast'); } op(e); };
+  el.onpointerup = e => { if (!van) return; op(e); los(); if (v !== begin) klaar(v); };
+  el.onpointercancel = () => { if (!van) return; los(); toonV(begin); laat(begin); };
+  inp.oninput = () => { const n = +inp.value; toonV(n); laat(n); klaar(n); };
+  return toonV;
+}
+const toonWaterBalk = schuifbalk($('waterSchuif'), $('waterIn'), v => { $('waterNu').textContent = liter(v); }, zetWater);
+function waterBalk(W) {
+  if ($('waterSchuif').classList.contains('vast')) return;
+  const doel = D.doelen.water, max = Math.max(Math.ceil(doel * 1.25 / 500) * 500, Math.floor(W / 500) * 500 + 500);
+  if (+$('waterIn').max !== max || !$('waterStreep').childElementCount) { $('waterIn').max = max; $('waterStreep').innerHTML = '<i></i>'.repeat(max / STAP + 1); $('waterMax').textContent = `${liter(max)} liter`; }
+  $('waterSchuif').style.setProperty('--doel', doel / max); toonWaterBalk(W);
+}
 $('maandTerug').onclick = () => { maand--; toon(); }; $('maandVerder').onclick = () => { maand++; toon(); };
 const PM = ['<path d="M6 12h12"/>', '<path d="M6 12h12M12 6v12"/>'].map(p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`);
 function invullen(o) {
@@ -333,17 +359,11 @@ const DOELEN = OEFS.map(o => [o, OEF[o].naam, 5, 2000]);
 $('doelen').innerHTML = DOELEN.map(([o, naam]) => `<div class="regel"><label for="doel-${o}">${naam}</label><span class="stap"><button data-d="-1" aria-label="${naam} lager">${PM[0]}</button><input id="doel-${o}" type="number" inputmode="numeric" min="1" enterkeyhint="done"><button data-d="1" aria-label="${naam} hoger">${PM[1]}</button></span></div>`).join('') + '<button class="regel" id="waterDoel2"><span>Water</span><em></em><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>';
 /* Waterdoel: de knop springt altijd naar het dichtstbijzijnde streepje van 100 ml. */
 function waterDoel() {
-  const LAAG = 500, HOOG = 5000, STAP = 100;
+  const LAAG = 500, HOOG = 5000;
   open(`<h2>Water per dag</h2><p class="groot-getal"><b id="wdGetal"></b>liter</p><div class="schuif" id="wdSchuif"><i></i><u></u><input id="wdIn" type="range" min="${LAAG}" max="${HOOG}" step="${STAP}" aria-label="Waterdoel per dag"></div><div class="streepjes" aria-hidden="true">${'<i></i>'.repeat((HOOG - LAAG) / STAP + 1)}</div><div class="uiteinden"><span>0,5 liter</span><span>5 liter</span></div><button class="groot" id="wdKlaar">Klaar</button>`, { wdKlaar: () => dicht() });
-  const el = $('wdSchuif'), inp = $('wdIn');
-  const laat = v => { inp.value = v; inp.setAttribute('aria-valuetext', `${liter(v)} liter`); el.style.setProperty('--p', (v - LAAG) / (HOOG - LAAG)); $('wdGetal').textContent = (v / 1000).toLocaleString('nl-NL', { minimumFractionDigits: 1 }); };
-  const zet = v => { v = Math.max(LAAG, Math.min(HOOG, Math.round(v / STAP) * STAP)); if (v === D.doelen.water) return; D.doelen.water = v; laat(v); navigator.vibrate?.(8); bewaar(); toon(); };
-  const op = e => { const r = el.getBoundingClientRect(); zet(LAAG + (e.clientX - r.left) / r.width * (HOOG - LAAG)); };
-  el.onpointerdown = e => { el.setPointerCapture(e.pointerId); el.classList.add('vast'); op(e); };
-  el.onpointermove = e => { if (el.classList.contains('vast')) op(e); };
-  el.onpointerup = el.onpointercancel = () => el.classList.remove('vast');
-  inp.oninput = () => zet(+inp.value);
-  laat(Math.min(HOOG, D.doelen.water));
+  const getalNu = v => { $('wdGetal').textContent = (v / 1000).toLocaleString('nl-NL', { minimumFractionDigits: 1 }); };
+  const zet = schuifbalk($('wdSchuif'), $('wdIn'), getalNu, v => { D.doelen.water = v; bewaar(); toon(); }), nu = Math.min(HOOG, D.doelen.water);
+  zet(nu); getalNu(nu);
 }
 $('waterDoel').onclick = $('waterDoel2').onclick = waterDoel;
 DOELEN.forEach(([o, , stap, max], i) => {
