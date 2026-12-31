@@ -180,6 +180,7 @@ function toon() {
 /* ---------- dashboard ---------- */
 let kijk1 = D.oef, maand = 0;
 const getal = n => n.toLocaleString('nl-NL'), liter = ml => (ml / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 2 });
+const literVast = ml => (ml / 1000).toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 2 });   // altijd 1,0: dan verspringt de tekst ernaast niet
 /* Balken bijwerken in plaats van opnieuw maken, dan groeien ze vloeiend mee. */
 function balken(el, week, waarde, doel, hoogte, tekst) {
   const w = week.map(waarde), top = Math.max(doel, ...w);
@@ -204,7 +205,7 @@ function toonDashboard(week) {
   $('cijfers').innerHTML = [[reeks, reeks === 1 ? 'dag op rij' : 'dagen op rij'], [getal(D.sets.reduce((s, x) => s + (oefVan(x) === kijk1 ? x.n : 0), 0)), `${OEF[kijk1].veel} in totaal`]].map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('');
 
   balken($('waterWeek'), week, water, D.doelen.water, 76, liter);
-  $('waterNu').textContent = liter(W); $('waterTekst').textContent = `van ${liter(D.doelen.water)} liter water vandaag`; waterBalk(W);
+  $('waterNu').textContent = literVast(W); $('waterTekst').textContent = `van ${liter(D.doelen.water)} liter water vandaag`; waterBalk(W);
 
   $('recordKop').textContent = `Records ${OEF[kijk1].veel}`;
   $('records').innerHTML = MODI.map(([m]) => `<div class="regel"><span>${m ? (m === 120 ? '2 minuten' : m + ' seconden') : 'Vrij'}</span><b>${record(m, kijk1) || '–'}</b></div>`).join('');
@@ -264,7 +265,7 @@ function toonProfiel(week) {
   $('pKeer').querySelector('em').textContent = P.keer === null ? 'Kies' : `${P.keer} keer`;
   keuze($('pSoort'), SOORT, P.soort, x => { P.soort = x; bewaar(); toon(); });
   balken($('pWaterWeek'), week, water, D.doelen.water, 76, liter);
-  const W = water(dagTerug(0)); $('pWaterNu').textContent = liter(W); $('pWaterTekst').textContent = `van ${liter(D.doelen.water)} liter vandaag`;
+  const W = water(dagTerug(0)); $('pWaterNu').textContent = literVast(W); $('pWaterTekst').textContent = `van ${liter(D.doelen.water)} liter vandaag`;
   toonSchatting(l);
 }
 $('pGeboren').max = new Date().toLocaleDateString('sv'); $('pGeboren').min = '1920-01-01';
@@ -301,7 +302,7 @@ function schuifbalk(el, inp, laat, klaar) {
   inp.oninput = () => { const n = +inp.value; toonV(n); laat(n); klaar(n); };
   return toonV;
 }
-const toonWaterBalk = schuifbalk($('waterSchuif'), $('waterIn'), v => { $('waterNu').textContent = liter(v); }, zetWater);
+const toonWaterBalk = schuifbalk($('waterSchuif'), $('waterIn'), v => { $('waterNu').textContent = literVast(v); }, zetWater);
 function waterBalk(W) {
   if ($('waterSchuif').classList.contains('vast')) return;
   const doel = D.doelen.water, max = Math.max(Math.ceil(doel * 1.25 / 500) * 500, Math.floor(W / 500) * 500 + 500);
